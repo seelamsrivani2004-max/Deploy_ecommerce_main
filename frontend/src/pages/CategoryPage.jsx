@@ -91,20 +91,19 @@ const CategoryPage = () => {
         </ol>
       </nav>
 
-      {selectedSubcategory ? (
-        <Products
-          filters={{
-            category: category.id,
-            audience: audience?.id || "",
-            subcategory: selectedSubcategory[0],
-          }}
-        />
-      ) : (
+      {!selectedSubcategory && (
         <CategoryBrowser
           categoryId={category.id}
           audienceId={audience?.id || ""}
         />
       )}
+      <Products
+        filters={{
+          category: category.id,
+          audience: audience?.id || "",
+          subcategory: selectedSubcategory?.[0] || "",
+        }}
+      />
     </main>
   );
 };
