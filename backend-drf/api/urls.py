@@ -18,6 +18,11 @@ urlpatterns = [
     # Products APIs
     # product list
     path('products/', ProductViews.ProductListView.as_view()),
+    path('products/my-ratings/', ProductViews.MyProductRatingsView.as_view()),
+    path(
+        'products/<int:product_id>/rating/',
+        ProductViews.ProductRatingView.as_view(),
+    ),
 
     # product detail
     path('products/<int:pk>/', ProductViews.ProductDetailView.as_view()),

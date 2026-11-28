@@ -4,16 +4,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
+from rest_framework.test import APIClient
 
+from orders.models import Order, OrderItem
 from .admin import ProductAdminForm
 from .currency import usd_to_inr
 from .integrations.dummyjson import DUMMYJSON_CATEGORY_MAP
-from .models import CATEGORY_CHOICES, Product, ProductImage
+from .models import CATEGORY_CHOICES, Product, ProductImage, ProductRating
 from .serializers import ProductSerializer
 from .taxonomy import get_subcategory_choices
 
@@ -283,3 +286,91 @@ class ProductImageResizeTests(TestCase):
                     "images": ["https://example.com/image.jpg"],
                 }
             )
+
+
+class ProductRatingAPITests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="rating-customer",
+            email="rating-customer@example.com",
+            password="CustomerPassword123!",
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.product = Product.objects.create(
+            name="Rating test product",
+            price="250.00",
+            stock=5,
+            category="gadgets",
+            subcategory="smartphones",
+        )
+
+    def create_purchase(self):
+        order = Order.objects.create(
+            user=self.user,
+            subtotal="250.00",
+            tax_amount="0.00",
+            grand_total="250.00",
+            status="CONFIRMED",
+        )
+        return OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            quantity=1,
+            price="250.00",
+            total_price="250.00",
+        )
+
+    def test_only_buyers_can_rate_and_can_update_their_rating(self):
+        url = f"/api/v1/products/{self.product.id}/rating/"
+        rejected = self.client.post(url, {"rating": 5}, format="json")
+        self.assertEqual(rejected.status_code, 403)
+
+        self.create_purchase()
+        unrated = self.client.get("/api/v1/products/my-ratings/")
+        self.assertEqual(
+            unrated.data,
+            [{"product_id": self.product.id, "rating": None}],
+        )
+
+        created = self.client.post(url, {"rating": 5}, format="json")
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(ProductRating.objects.count(), 1)
+
+        updated = self.client.post(url, {"rating": 3}, format="json")
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(ProductRating.objects.count(), 1)
+        self.assertEqual(updated.data["average_rating"], 3.0)
+        self.assertEqual(updated.data["rating_count"], 1)
+
+        product_response = self.client.get(
+            f"/api/v1/products/{self.product.id}/"
+        )
+        self.assertEqual(product_response.data["average_rating"], 3.0)
+        self.assertEqual(product_response.data["rating_count"], 1)
+
+        my_ratings = self.client.get("/api/v1/products/my-ratings/")
+        self.assertEqual(
+            my_ratings.data,
+            [{"product_id": self.product.id, "rating": 3}],
+        )
+
+    def test_rating_input_must_be_between_one_and_five_stars(self):
+        self.create_purchase()
+        response = self.client.post(
+            f"/api/v1/products/{self.product.id}/rating/",
+            {"rating": 6},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ProductRating.objects.count(), 0)
+
+    def test_anonymous_users_cannot_submit_ratings(self):
+        response = APIClient().post(
+            f"/api/v1/products/{self.product.id}/rating/",
+            {"rating": 5},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)

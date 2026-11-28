@@ -84,7 +84,11 @@ const Header = () => {
     <nav className="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top site-navbar">
       <div className="container">
         <Link className="navbar-brand d-flex align-items-center" to="/">
-          <i className="bi bi-bag-heart-fill text-primary me-2"></i>
+          <img
+            src="/download (1).jpg"
+            alt=""
+            className="navbar-brand-icon me-2"
+          />
           ClickMart
         </Link>
         <form className="navbar-search" role="search" onSubmit={handleSearch}>

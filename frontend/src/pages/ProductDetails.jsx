@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import QuantitySelector from "../components/QuantitySelector";
+import StarRating from "../components/StarRating";
 import Products from "./Products";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
@@ -314,6 +315,21 @@ const ProductDetail = () => {
                 <p className="text-muted text-uppercase small mb-2">
                   {product.brand}
                 </p>
+              )}
+              {product?.rating_count > 0 && (
+                <div className="d-flex align-items-center gap-2 mb-3">
+                  <StarRating
+                    value={Math.round(product.average_rating)}
+                    label={`Rated ${Number(product.average_rating).toFixed(
+                      1
+                    )} out of 5 stars`}
+                  />
+                  <span className="text-muted">
+                    {Number(product.average_rating).toFixed(1)} (
+                    {product.rating_count}{" "}
+                    {product.rating_count === 1 ? "rating" : "ratings"})
+                  </span>
+                </div>
               )}
 
               <div className="mb-3">

@@ -121,6 +121,9 @@ converted during sync using `USD_TO_INR_RATE`; the default rate was
 `1 USD = 92.976116 INR` on 28 November 2026, from
 [ExchangeRate-API](https://open.er-api.com/v6/latest/USD).
 
+Signed-in customers can optionally rate products they have ordered. Product
+ratings are shown on the storefront and product detail pages.
+
 To learn about deployment, continue to next step...
 
 ## Install and verify Docker and Docker Compose

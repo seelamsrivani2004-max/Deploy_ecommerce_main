@@ -1,6 +1,7 @@
 from decimal import Decimal
 from io import BytesIO
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import models
 from PIL import Image
@@ -140,3 +141,34 @@ class ProductImage(models.Model):
             )
 
         super().save(*args, **kwargs)
+
+
+class ProductRating(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="ratings",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="product_ratings",
+    )
+    rating = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "product"),
+                name="unique_user_product_rating",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1) & models.Q(rating__lte=5),
+                name="product_rating_between_1_and_5",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} rated {self.product} {self.rating}/5"
