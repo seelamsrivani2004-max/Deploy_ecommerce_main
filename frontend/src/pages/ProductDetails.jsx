@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import QuantitySelector from "../components/QuantitySelector";
+import Products from "./Products";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
@@ -36,6 +37,15 @@ const ProductDetail = () => {
       : product?.image
         ? [product.image]
         : [];
+  const similarFilters = product?.category
+    ? {
+        category: product.category,
+        ...(product.audience ? { audience: product.audience } : {}),
+        ...(product.subcategory ? { subcategory: product.subcategory } : {}),
+      }
+    : product?.brand
+      ? { brand: product.brand }
+      : null;
 
   useEffect(() => {
     if (productImages.length < 2) return undefined;
@@ -212,7 +222,7 @@ const ProductDetail = () => {
 
   return (
     <>
-      <div className="py-5 vh-100">
+      <div className="py-5 min-vh-100">
         <div className="container">
           <nav aria-label="breadcrumb" className="mb-4">
             <ol className="breadcrumb">
@@ -445,6 +455,13 @@ const ProductDetail = () => {
           </div>
         </div>
       </div>
+      {similarFilters && (
+        <Products
+          filters={similarFilters}
+          excludeProductId={product.id}
+          title="Similar products"
+        />
+      )}
     </>
   );
 };

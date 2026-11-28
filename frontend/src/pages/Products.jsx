@@ -7,12 +7,18 @@ import {
 } from "../data/categories";
 import { formatCurrency } from "../utils/currency";
 
-const Products = ({ filters = {} }) => {
+const Products = ({
+  filters = {},
+  excludeProductId = null,
+  title = "",
+}) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchParams] = useSearchParams();
-  const searchTerm = searchParams.get("search")?.trim().toLowerCase() || "";
+  const searchTerm = title
+    ? ""
+    : searchParams.get("search")?.trim().toLowerCase() || "";
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -69,22 +75,39 @@ const Products = ({ filters = {} }) => {
   }
 
   const visibleProducts = products.filter((product) => {
+    if (
+      excludeProductId !== null &&
+      String(product.id) === String(excludeProductId)
+    ) {
+      return false;
+    }
+
     if (!searchTerm) {
       if (
         filters.category &&
-        normalizeCategoryValue(product.category) !== filters.category
+        normalizeCategoryValue(product.category) !==
+          normalizeCategoryValue(filters.category)
       ) {
         return false;
       }
       if (
         filters.audience &&
-        normalizeCategoryValue(product.audience) !== filters.audience
+        normalizeCategoryValue(product.audience) !==
+          normalizeCategoryValue(filters.audience)
       ) {
         return false;
       }
       if (
         filters.subcategory &&
-        normalizeCategoryValue(product.subcategory) !== filters.subcategory
+        normalizeCategoryValue(product.subcategory) !==
+          normalizeCategoryValue(filters.subcategory)
+      ) {
+        return false;
+      }
+      if (
+        filters.brand &&
+        normalizeCategoryValue(product.brand) !==
+          normalizeCategoryValue(filters.brand)
       ) {
         return false;
       }
@@ -104,7 +127,7 @@ const Products = ({ filters = {} }) => {
     return searchableText.includes(searchTerm);
   });
 
-  const heading = searchTerm
+  const heading = title || (searchTerm
     ? `Search results for "${searchParams.get("search")}"`
     : filters.subcategory
       ? formatCategoryLabel(filters.subcategory)
@@ -114,7 +137,7 @@ const Products = ({ filters = {} }) => {
           )}`
         : filters.category
           ? formatCategoryLabel(filters.category)
-          : "Featured products";
+          : "Featured products");
 
   return (
     <section id="products" className="py-5 bg-light">
