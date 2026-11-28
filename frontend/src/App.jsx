@@ -6,6 +6,7 @@ import Checkout from "./pages/Checkout";
 import Dashboard from "./pages/Dashboard";
 import DashboardHome from "./pages/DashboardHome";
 import { Home } from "./pages/Home";
+import CategoryPage from "./pages/CategoryPage";
 import Login from "./pages/Login";
 import Orders from "./pages/Orders";
 import OrderSuccess from "./pages/OrderSuccess";
@@ -23,6 +24,15 @@ function App() {
         <Header />
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/category/:categoryId" element={<CategoryPage />} />
+          <Route
+            path="/category/:categoryId/:segment"
+            element={<CategoryPage />}
+          />
+          <Route
+            path="/category/:categoryId/:audienceId/:subcategoryId"
+            element={<CategoryPage />}
+          />
           <Route path="/product/:id" element={<ProductDetail />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />

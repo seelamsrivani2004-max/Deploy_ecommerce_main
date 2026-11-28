@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import {
+  formatCategoryLabel,
+  normalizeCategoryValue,
+} from "../data/categories";
 
-const Products = () => {
+const Products = ({ filters = {} }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchParams] = useSearchParams();
+  const searchTerm = searchParams.get("search")?.trim().toLowerCase() || "";
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -61,75 +67,117 @@ const Products = () => {
     );
   }
 
+  const visibleProducts = products.filter((product) => {
+    if (!searchTerm) {
+      if (
+        filters.category &&
+        normalizeCategoryValue(product.category) !== filters.category
+      ) {
+        return false;
+      }
+      if (
+        filters.audience &&
+        normalizeCategoryValue(product.audience) !== filters.audience
+      ) {
+        return false;
+      }
+      if (
+        filters.subcategory &&
+        normalizeCategoryValue(product.subcategory) !== filters.subcategory
+      ) {
+        return false;
+      }
+    }
+
+    if (!searchTerm) return true;
+    const searchableText = [
+      product.name,
+      product.description,
+      product.category,
+      product.audience,
+      product.subcategory,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return searchableText.includes(searchTerm);
+  });
+
+  const heading = searchTerm
+    ? `Search results for "${searchParams.get("search")}"`
+    : filters.subcategory
+      ? formatCategoryLabel(filters.subcategory)
+      : filters.audience
+        ? `${formatCategoryLabel(filters.audience)}'s ${formatCategoryLabel(
+            filters.category
+          )}`
+        : filters.category
+          ? formatCategoryLabel(filters.category)
+          : "Featured products";
+
   return (
     <section id="products" className="py-5 bg-light">
       <div className="container">
-        {/* Section Header */}
         <div className="text-center mb-5">
-          <h2 className="display-5 fw-bold mb-3">Featured Products</h2>
+          <h2 className="display-5 fw-bold mb-3">{heading}</h2>
           <p className="lead text-muted">
-            Discover our curated selection of premium tech products and
-            accessories.
+            {visibleProducts.length
+              ? `Explore ${visibleProducts.length} ${
+                  visibleProducts.length === 1 ? "product" : "products"
+                } selected for you.`
+              : "New products are being added. Try another category or search."}
           </p>
         </div>
 
-        {/* Products Grid */}
         <div className="d-flex flex-wrap justify-content-start gap-4">
-          {products?.length > 0 ? (
-            products?.map((product) => (
+          {visibleProducts.length > 0 ? (
+            visibleProducts.map((product) => (
               <div
-                key={product?.id}
+                key={product.id}
                 className="product-card bg-white shadow-sm mb-4"
-                // Added inline style for consistent width if not handled in CSS
-                style={{ width: "18rem" }}
               >
-                {/* Image */}
                 <div className="product-image-wrapper overflow-hidden">
                   <img
-                    src={product?.images?.[0] || product?.image}
-                    alt={product?.name}
+                    src={product.images?.[0] || product.image}
+                    alt={product.name}
                     className="product-image w-100"
                   />
                 </div>
 
-                {/* Content */}
                 <div className="p-3 d-flex flex-column flex-grow-1">
-                  <h5
-                    className="fw-bold mb-2 text-truncate"
-                    title={product?.name}
-                  >
-                    {product?.name}
+                  <h5 className="fw-bold mb-2 text-truncate" title={product.name}>
+                    {product.name}
                   </h5>
                   <p className="text-muted flex-grow-1 mb-3">
-                    {/* Safe check for description length */}
-                    {product?.description
-                      ? `${product?.description.substring(0, 80)}...`
+                    {product.description
+                      ? `${product.description.substring(0, 80)}${
+                          product.description.length > 80 ? "..." : ""
+                        }`
                       : "No description available"}
                   </p>
 
                   <div className="d-flex justify-content-between align-items-center mb-3">
                     <span className="h5 text-primary fw-bold">
-                      ${product?.price}
+                      ${product.price}
                     </span>
                     <small
                       className={`fw-semibold ${
-                        product?.stock > 0 ? "text-success" : "text-danger"
+                        product.stock > 0 ? "text-success" : "text-danger"
                       }`}
                     >
-                      {product?.stock > 0
-                        ? `${product?.stock} in stock`
+                      {product.stock > 0
+                        ? `${product.stock} in stock`
                         : "Out of stock"}
                     </small>
                   </div>
 
                   <Link
-                    to={`/product/${product?.id}`}
+                    to={`/product/${product.id}`}
                     className={`btn btn-primary rounded-pill w-100 ${
-                      product?.stock === 0 ? "disabled" : ""
+                      product.stock === 0 ? "disabled" : ""
                     }`}
-                    // Use aria-disabled for accessibility on disabled links
-                    aria-disabled={product?.stock === 0}
-                    tabIndex={product?.stock === 0 ? -1 : undefined}
+                    aria-disabled={product.stock === 0}
+                    tabIndex={product.stock === 0 ? -1 : undefined}
                   >
                     View Details
                   </Link>
@@ -137,8 +185,10 @@ const Products = () => {
               </div>
             ))
           ) : (
-            <div className="col-12 text-center">
-              <p>No products found.</p>
+            <div className="col-12 py-4 text-center">
+              <p className="text-muted mb-0">
+                No products match this selection yet.
+              </p>
             </div>
           )}
         </div>

@@ -281,6 +281,410 @@ body {
   white-space: nowrap;
 }
 
+.site-navbar .container {
+  gap: 1rem;
+}
+
+.navbar-search {
+  flex: 1 1 28rem;
+  max-width: 46rem;
+  margin: 0 1rem;
+}
+
+.navbar-search .form-control {
+  min-width: 0;
+  border-radius: 0.65rem 0 0 0.65rem;
+}
+
+.navbar-search .btn {
+  border-radius: 0 0.65rem 0.65rem 0;
+}
+
+.promo-section {
+  padding: 1.25rem 0 0.5rem;
+  background: #f6f7fb;
+}
+
+.promo-slide {
+  position: relative;
+  display: flex;
+  min-height: 21rem;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 2rem 5rem;
+  border-radius: 1.25rem;
+  color: #fff;
+  animation: promo-enter 0.45s ease both;
+}
+
+.promo-fashion {
+  background: linear-gradient(115deg, #7a2c72, #dc5a75);
+}
+
+.promo-jewellery {
+  background: linear-gradient(115deg, #263d75, #bd7491);
+}
+
+.promo-kitchen {
+  background: linear-gradient(115deg, #125b56, #67a77a);
+}
+
+.promo-gadgets {
+  background: linear-gradient(115deg, #252e59, #4a80ad);
+}
+
+.promo-copy {
+  position: relative;
+  z-index: 1;
+  width: min(58%, 38rem);
+}
+
+.promo-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.promo-copy h1 {
+  max-width: 35rem;
+  margin-bottom: 0.8rem;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 750;
+  line-height: 1.08;
+}
+
+.promo-offer {
+  display: inline-block;
+  margin: 0.25rem 0 0.5rem;
+  font-size: clamp(1.25rem, 2.5vw, 1.8rem);
+  font-weight: 800;
+}
+
+.promo-copy p {
+  max-width: 32rem;
+  margin-bottom: 1.25rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.promo-art {
+  position: relative;
+  display: grid;
+  width: 21rem;
+  height: 17rem;
+  flex: 0 0 35%;
+  place-items: center;
+}
+
+.promo-orbit {
+  position: absolute;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+}
+
+.promo-orbit-one {
+  width: 16rem;
+  height: 16rem;
+}
+
+.promo-orbit-two {
+  width: 12rem;
+  height: 12rem;
+}
+
+.promo-icon-card {
+  position: relative;
+  display: grid;
+  width: 11rem;
+  height: 11rem;
+  place-items: center;
+  transform: rotate(-8deg);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 2rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.17);
+  box-shadow: 0 1rem 2.5rem rgba(20, 20, 40, 0.2);
+  backdrop-filter: blur(8px);
+}
+
+.promo-floating-tag {
+  position: absolute;
+  right: -0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.65rem 0.85rem;
+  transform: rotate(3deg);
+  border-radius: 0.75rem;
+  color: #212529;
+  background: #fff;
+  box-shadow: 0 0.4rem 1.2rem rgba(20, 20, 40, 0.16);
+  font-size: 0.66rem;
+}
+
+.promo-floating-tag span {
+  color: #6c63c7;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.promo-floating-tag strong {
+  font-size: 0.75rem;
+}
+
+.promo-arrow {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.16);
+}
+
+.promo-prev {
+  left: 1rem;
+}
+
+.promo-next {
+  right: 1rem;
+}
+
+.promo-dots {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  display: flex;
+  gap: 0.45rem;
+  transform: translateX(-50%);
+}
+
+.promo-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.55);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.promo-dot.active {
+  width: 1.5rem;
+  background: #fff;
+}
+
+.category-browser {
+  background: #fff;
+}
+
+.category-tile-row,
+.subcategory-tile-row {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.1rem 0.75rem;
+  scrollbar-width: thin;
+}
+
+.category-tile,
+.subcategory-tile {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-width: 8.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e9ecef;
+  border-radius: 1rem;
+  color: #343a40;
+  background: #fff;
+  font-weight: 600;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.category-tile:hover,
+.subcategory-tile:hover {
+  transform: translateY(-2px);
+  border-color: #b6ccfe;
+}
+
+.category-tile.active,
+.subcategory-tile.active {
+  border-color: #0d6efd;
+  color: #0d6efd;
+  background: #f1f6ff;
+}
+
+.category-icon,
+.subcategory-icon {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  border-radius: 50%;
+  color: #0d6efd;
+  background: #eef4ff;
+}
+
+.category-tile-small {
+  min-width: 7rem;
+}
+
+.category-tile-small .category-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.subcategory-tile {
+  min-width: 7.5rem;
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.subcategory-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: #6f42c1;
+  background: #f4efff;
+}
+
+@keyframes promo-enter {
+  from {
+    opacity: 0.75;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 992px) {
+  .site-navbar .container {
+    flex-wrap: nowrap;
+  }
+
+  .navbar-search {
+    order: 1;
+    margin: 0 auto;
+  }
+
+  .site-navbar .navbar-toggler {
+    display: none;
+  }
+
+  .site-navbar .navbar-collapse {
+    order: 2;
+    flex-grow: 0;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .site-navbar .container {
+    gap: 0.5rem 1rem;
+  }
+
+  .site-navbar .navbar-toggler {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .navbar-search {
+    order: 2;
+    flex-basis: 100%;
+    max-width: none;
+    margin: 0 0 0.35rem;
+  }
+
+  .site-navbar .navbar-collapse {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .site-navbar .navbar-nav {
+    align-items: flex-start !important;
+    padding-bottom: 0.5rem;
+  }
+
+  .promo-slide {
+    min-height: 19rem;
+    padding: 2rem 4rem;
+  }
+
+  .promo-art {
+    width: 15rem;
+    height: 14rem;
+    flex-basis: 38%;
+  }
+
+  .promo-icon-card {
+    width: 8rem;
+    height: 8rem;
+  }
+
+  .promo-icon-card svg {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .promo-orbit-one {
+    width: 12rem;
+    height: 12rem;
+  }
+
+  .promo-orbit-two {
+    width: 9rem;
+    height: 9rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .promo-slide {
+    min-height: 26rem;
+    align-items: flex-start;
+    padding: 1.5rem 2.75rem 2rem;
+  }
+
+  .promo-copy {
+    width: 100%;
+  }
+
+  .promo-copy h1 {
+    font-size: 2rem;
+  }
+
+  .promo-art {
+    position: absolute;
+    right: -1.5rem;
+    bottom: 0.5rem;
+    width: 11rem;
+    height: 10rem;
+    opacity: 0.58;
+  }
+
+  .promo-floating-tag {
+    display: none;
+  }
+
+  .promo-arrow {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+}
+
 .fade-in {
   animation: fadeIn 0.6s ease-in;
 }

@@ -1,20 +1,32 @@
-import { LogOut, User } from "lucide-react";
+import { LogOut, Search, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
 
 const Header = () => {
   const [profile, setProfile] = useState(null);
+  const [searchText, setSearchText] = useState("");
   const { state, dispatch } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const searchValue = searchParams.get("search") || "";
   const { auth, setAuth } = useAuth();
   const accessToken = auth?.accessToken;
   const { api } = useAxios();
 
   const isActive = (path) => location.pathname === path;
+
+  useEffect(() => {
+    setSearchText(searchValue);
+  }, [searchValue]);
 
   const fetchProfile = useCallback(async () => {
     if (!accessToken) {
@@ -58,13 +70,42 @@ const Header = () => {
     navigate("/");
   };
 
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const query = searchText.trim();
+    navigate(
+      query
+        ? `/?search=${encodeURIComponent(query)}#products`
+        : "/#products"
+    );
+  };
+
   return (
-    <nav className="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top">
+    <nav className="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top site-navbar">
       <div className="container">
         <Link className="navbar-brand d-flex align-items-center" to="/">
           <i className="bi bi-bag-heart-fill text-primary me-2"></i>
           ClickMart
         </Link>
+        <form className="navbar-search" role="search" onSubmit={handleSearch}>
+          <div className="input-group">
+            <input
+              type="search"
+              className="form-control"
+              aria-label="Search products"
+              placeholder="Search products, brands and more"
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary px-3"
+              aria-label="Search"
+            >
+              <Search size={19} />
+            </button>
+          </div>
+        </form>
         <button
           className="navbar-toggler"
           type="button"
@@ -121,7 +162,10 @@ const Header = () => {
                   </span>
                 </li>
                 <li className="nav-item ms-lg-2">
-                  <Link className="btn btn-outline-primary btn-sm" to="/dashboard">
+                  <Link
+                    className="btn btn-outline-primary btn-sm"
+                    to="/dashboard"
+                  >
                     Dashboard
                   </Link>
                 </li>

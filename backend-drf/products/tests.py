@@ -79,3 +79,62 @@ class ProductImageResizeTests(TestCase):
         product = form.save()
         self.assertEqual(product.sizes, ["M", "L"])
         self.assertEqual(product.colors, ["Blue", "Black"])
+
+    def test_admin_subcategory_dropdown_tracks_category_and_audience(self):
+        form = ProductAdminForm(
+            data={
+                "name": "Women's jeans",
+                "description": "",
+                "category": "fashion",
+                "audience": "women",
+                "subcategory": "Jeans",
+                "sizes": [],
+                "colors": [],
+                "price": "30.00",
+                "stock": 2,
+                "tax_percent": "0.00",
+                "is_active": True,
+            }
+        )
+
+        self.assertIn(("Jeans", "Jeans"), form.fields["subcategory"].choices)
+        self.assertNotIn(
+            ("Cookware", "Cookware"),
+            form.fields["subcategory"].choices,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_admin_rejects_subcategory_from_another_category(self):
+        form = ProductAdminForm(
+            data={
+                "name": "Invalid product",
+                "description": "",
+                "category": "fashion",
+                "audience": "women",
+                "subcategory": "Cookware",
+                "sizes": [],
+                "colors": [],
+                "price": "30.00",
+                "stock": 2,
+                "tax_percent": "0.00",
+                "is_active": True,
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("subcategory", form.errors)
+
+    def test_product_categories_are_returned_by_the_product_api_serializer(self):
+        product = Product.objects.create(
+            name="Women's jeans",
+            price="30.00",
+            stock=2,
+            category="fashion",
+            audience="women",
+            subcategory="jeans",
+        )
+
+        serialized_product = ProductSerializer(product).data
+        self.assertEqual(serialized_product["category"], "fashion")
+        self.assertEqual(serialized_product["audience"], "women")
+        self.assertEqual(serialized_product["subcategory"], "jeans")

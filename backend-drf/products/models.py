@@ -31,6 +31,21 @@ COLOR_CHOICES = (
     ("Beige", "Beige"),
 )
 
+CATEGORY_CHOICES = (
+    ("fashion", "Fashion"),
+    ("jewellery", "Jewellery"),
+    ("home-decor", "Home Decor"),
+    ("kitchen", "Kitchen"),
+    ("gadgets", "Gadgets"),
+    ("electronics", "Electronics"),
+)
+
+AUDIENCE_CHOICES = (
+    ("women", "Women"),
+    ("men", "Men"),
+    ("kids", "Kids"),
+)
+
 
 def resize_product_image(uploaded_image):
     with Image.open(uploaded_image) as image:
@@ -45,6 +60,19 @@ class Product(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     image = models.ImageField(upload_to='products/', blank=True, null=True)
+    category = models.CharField(
+        max_length=20,
+        choices=CATEGORY_CHOICES,
+        blank=True,
+        default="",
+    )
+    audience = models.CharField(
+        max_length=20,
+        choices=AUDIENCE_CHOICES,
+        blank=True,
+        default="",
+    )
+    subcategory = models.CharField(max_length=80, blank=True, default="")
     sizes = models.JSONField(default=list, blank=True)
     colors = models.JSONField(default=list, blank=True)
     price = models.DecimalField(max_digits=6, decimal_places=2) # 200.00

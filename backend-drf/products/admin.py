@@ -1,6 +1,14 @@
+import json
+
 from django import forms
 from django.contrib import admin
-from .models import COLOR_CHOICES, SIZE_CHOICES, Product, ProductImage
+from .models import (
+    COLOR_CHOICES,
+    SIZE_CHOICES,
+    Product,
+    ProductImage,
+)
+from .taxonomy import get_subcategory_choices, get_subcategory_map
 
 
 class ProductAdminForm(forms.ModelForm):
@@ -14,10 +22,35 @@ class ProductAdminForm(forms.ModelForm):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
+    subcategory = forms.ChoiceField(
+        choices=(("", "---------"),),
+        required=False,
+    )
 
     class Meta:
         model = Product
         fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        category = self.data.get(
+            self.add_prefix("category"),
+            self.initial.get("category", self.instance.category),
+        )
+        audience = self.data.get(
+            self.add_prefix("audience"),
+            self.initial.get("audience", self.instance.audience),
+        )
+        self.fields["subcategory"].choices = get_subcategory_choices(
+            category,
+            audience,
+        )
+        self.fields["subcategory"].widget.attrs["data-subcategory-map"] = (
+            json.dumps(get_subcategory_map())
+        )
+
+    class Media:
+        js = ("products/admin_product_subcategories.js",)
 
 
 class ProductImageInline(admin.TabularInline):
@@ -33,6 +66,9 @@ class ProductAdmin(admin.ModelAdmin):
         "name",
         "description",
         "image",
+        "category",
+        "audience",
+        "subcategory",
         "sizes",
         "colors",
         "price",
@@ -40,6 +76,15 @@ class ProductAdmin(admin.ModelAdmin):
         "tax_percent",
         "is_active",
     )
-    list_display = ("name", "price", "stock", "tax_percent", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("name", "description")
+    list_display = (
+        "name",
+        "category",
+        "audience",
+        "subcategory",
+        "price",
+        "stock",
+        "tax_percent",
+        "is_active",
+    )
+    list_filter = ("category", "audience", "is_active")
+    search_fields = ("name", "description", "subcategory")

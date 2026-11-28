@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import CategoryBrowser from "../components/CategoryBrowser";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
@@ -38,6 +39,7 @@ export const Home = () => {
   return (
     <>
       <Hero />
+      <CategoryBrowser />
       <Products />
     </>
   );
