@@ -12,7 +12,13 @@ const Products = () => {
       try {
         setLoading(true);
         const response = await api.get("/products/");
-        setProducts(response.data);
+        const productList = Array.isArray(response.data)
+          ? response.data
+          : response.data?.results;
+        if (!Array.isArray(productList)) {
+          throw new Error("Unexpected product response from the API.");
+        }
+        setProducts(productList);
         setError(null);
       } catch (err) {
         console.error("Error fetching products:", err);

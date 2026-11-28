@@ -94,7 +94,10 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-Create ```.env``` file inside /frontend/ directory and write:
+The Vite development server proxies API requests to the local backend at
+`http://127.0.0.1:8000`, so no frontend environment file is needed for local
+development. If your backend is hosted elsewhere, create a `.env` file inside
+`/frontend/` and set:
 ```sh
 VITE_SERVER_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
