@@ -95,5 +95,7 @@ class PlaceOrderTests(TestCase):
             format="json",
         )
         self.assertEqual(stock_response.status_code, 400)
+        self.assertIn("out of stock", stock_response.data["details"])
+        self.assertNotIn("0 is left", stock_response.data["details"])
         self.assertEqual(Order.objects.count(), 0)
         self.assertEqual(self.cart.items.count(), 1)

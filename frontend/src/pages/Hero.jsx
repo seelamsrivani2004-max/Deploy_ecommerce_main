@@ -7,6 +7,7 @@ import {
   Headphones,
   Shirt,
 } from "lucide-react";
+import { formatCurrency } from "../utils/currency";
 
 const offers = [
   {
@@ -23,7 +24,7 @@ const offers = [
     id: "jewellery",
     eyebrow: "A LITTLE EXTRA SPARKLE",
     title: "Make every moment shine",
-    offer: "DEALS FROM $19",
+    offer: `DEALS FROM ${formatCurrency(1766.55)}`,
     description: "Discover jewellery and thoughtful finishing touches.",
     action: "Discover jewellery",
     icon: Gem,

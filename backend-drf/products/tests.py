@@ -7,14 +7,24 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
 from .admin import ProductAdminForm
+from .currency import usd_to_inr
 from .integrations.dummyjson import DUMMYJSON_CATEGORY_MAP
 from .models import CATEGORY_CHOICES, Product, ProductImage
 from .serializers import ProductSerializer
 from .taxonomy import get_subcategory_choices
+
+
+class CurrencyConversionTests(SimpleTestCase):
+    @override_settings(USD_TO_INR_RATE=Decimal("1"))
+    def test_usd_to_inr_rounds_half_up_to_paise(self):
+        self.assertEqual(
+            usd_to_inr(Decimal("1.005")),
+            Decimal("1.01"),
+        )
 
 
 class ProductImageResizeTests(TestCase):
@@ -201,7 +211,10 @@ class ProductImageResizeTests(TestCase):
         )
         self.assertEqual(product.category, "electronics")
         self.assertEqual(product.subcategory, "Laptops")
-        self.assertEqual(product.price, Decimal("36999.99"))
+        self.assertEqual(
+            product.price,
+            usd_to_inr(Decimal("36999.99")),
+        )
         self.assertEqual(
             ProductSerializer(product).data["images"],
             ["https://cdn.dummyjson.com/product-images/laptops/sample.webp"],
@@ -217,7 +230,7 @@ class ProductImageResizeTests(TestCase):
             1,
         )
         product.refresh_from_db()
-        self.assertEqual(product.price, Decimal("149.99"))
+        self.assertEqual(product.price, usd_to_inr(Decimal("149.99")))
 
     def test_dummyjson_category_map_covers_the_current_api_categories(self):
         expected_categories = {

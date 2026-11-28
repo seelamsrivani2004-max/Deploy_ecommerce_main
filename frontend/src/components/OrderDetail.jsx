@@ -2,6 +2,7 @@ import { Calendar, CreditCard, Hash, MapPin, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAxios } from "../hooks/useAxios";
 import useAuth from "../hooks/useAuth";
+import { formatCurrency } from "../utils/currency";
 
 const OrderDetail = ({ orderId, isOpen, onClose }) => {
   const [order, setOrder] = useState(null);
@@ -116,8 +117,8 @@ const OrderDetail = ({ orderId, isOpen, onClose }) => {
                                 .join(" / ") || "—"}
                             </td>
                             <td>{item.quantity}</td>
-                            <td>${item.price}</td>
-                            <td>${item.total_price}</td>
+                            <td>{formatCurrency(item.price)}</td>
+                            <td>{formatCurrency(item.total_price)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -138,16 +139,16 @@ const OrderDetail = ({ orderId, isOpen, onClose }) => {
                         </div>
                         <div className="d-flex justify-content-between small mb-2">
                           <span className="text-muted">Subtotal</span>
-                          <span>${order.subtotal}</span>
+                          <span>{formatCurrency(order.subtotal)}</span>
                         </div>
                         <div className="d-flex justify-content-between small mb-2">
                           <span className="text-muted">Tax</span>
-                          <span>${order.tax_amount}</span>
+                          <span>{formatCurrency(order.tax_amount)}</span>
                         </div>
                         <div className="d-flex justify-content-between fw-bold border-top pt-2">
                           <span>Total</span>
                           <span className="text-primary">
-                            ${order.grand_total}
+                            {formatCurrency(order.grand_total)}
                           </span>
                         </div>
                       </div>

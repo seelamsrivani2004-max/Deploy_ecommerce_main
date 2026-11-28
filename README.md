@@ -86,6 +86,10 @@ DB_PORT=5432
 # Email Configuration
 EMAIL_HOST_USER=<YOUR-EMAIL-ADDRESS>
 EMAIL_HOST_PASSWORD=<PASSWORD> # USE APP PASSWORD IF YOU ARE USING GMAIL
+
+# DummyJSON product prices are USD and are converted to INR during sync.
+# Update this rate before a future sync if you want to use a newer exchange rate.
+USD_TO_INR_RATE=92.976116
 ```
 
 Create database tables and run the Django server
@@ -110,6 +114,12 @@ npm run dev
 Go to http://localhost:5173/
 
 Optional: You can now create superuser and add some products.
+
+Product prices are stored and displayed in Indian rupees (INR). Existing catalog
+and order prices are converted by the database migrations. DummyJSON prices are
+converted during sync using `USD_TO_INR_RATE`; the default rate was
+`1 USD = 92.976116 INR` on 28 November 2026, from
+[ExchangeRate-API](https://open.er-api.com/v6/latest/USD).
 
 To learn about deployment, continue to next step...
 

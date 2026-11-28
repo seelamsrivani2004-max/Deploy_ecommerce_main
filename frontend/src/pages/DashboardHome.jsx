@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import OrderDetail from "../components/OrderDetail";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
+import { formatCurrency } from "../utils/currency";
 
 const DashboardHome = () => {
   const [profile, setProfile] = useState(null);
@@ -152,8 +153,10 @@ const DashboardHome = () => {
                         <td>
                           {new Date(order.created_at).toLocaleDateString()}
                         </td>
-                        <td>${order.subtotal}</td>
-                        <td className="fw-bold">${order.grand_total}</td>
+                        <td>{formatCurrency(order.subtotal)}</td>
+                        <td className="fw-bold">
+                          {formatCurrency(order.grand_total)}
+                        </td>
                         <td>
                           {order.payment_method === "DEMO_CARD"
                             ? "Demo card"

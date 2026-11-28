@@ -5,6 +5,7 @@ import {
   formatCategoryLabel,
   normalizeCategoryValue,
 } from "../data/categories";
+import { formatCurrency } from "../utils/currency";
 
 const Products = ({ filters = {} }) => {
   const [products, setProducts] = useState([]);
@@ -163,17 +164,13 @@ const Products = ({ filters = {} }) => {
 
                   <div className="d-flex justify-content-between align-items-center mb-3">
                     <span className="h5 text-primary fw-bold">
-                      ${product.price}
+                      {formatCurrency(product.price)}
                     </span>
-                    <small
-                      className={`fw-semibold ${
-                        product.stock > 0 ? "text-success" : "text-danger"
-                      }`}
-                    >
-                      {product.stock > 0
-                        ? `${product.stock} in stock`
-                        : "Out of stock"}
-                    </small>
+                    {product.stock === 0 && (
+                      <small className="fw-semibold text-danger">
+                        Out of stock
+                      </small>
+                    )}
                   </div>
 
                   <Link

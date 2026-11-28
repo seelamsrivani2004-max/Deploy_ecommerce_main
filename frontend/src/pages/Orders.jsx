@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
 import OrderDetail from "../components/OrderDetail";
+import { formatCurrency } from "../utils/currency";
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
@@ -127,12 +128,12 @@ const Orders = () => {
                             Total Amount
                           </small>
                           <span className="fw-bold fs-5">
-                            ${order.grand_total}
+                            {formatCurrency(order.grand_total)}
                           </span>
                         </div>
                         <div className="text-muted small">
                           <small className="d-block">Tax</small>
-                          <span>${order.tax_amount}</span>
+                          <span>{formatCurrency(order.tax_amount)}</span>
                           <small className="d-block mt-1">
                             {order.payment_method === "DEMO_CARD"
                               ? "Demo card"

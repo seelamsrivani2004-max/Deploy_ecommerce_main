@@ -4,6 +4,7 @@ import QuantitySelector from "../components/QuantitySelector";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
+import { formatCurrency } from "../utils/currency";
 
 const Cart = () => {
   const { state, dispatch } = useCart();
@@ -133,6 +134,11 @@ const Cart = () => {
                           <div className="fw-medium text-dark">
                             {item?.product_name}
                           </div>
+                          {item?.stock === 0 && (
+                            <small className="text-danger d-block">
+                              Out of stock
+                            </small>
+                          )}
                           {(item?.size || item?.color) && (
                             <small className="text-muted">
                               {[
@@ -144,7 +150,7 @@ const Cart = () => {
                             </small>
                           )}
                         </td>
-                        <td>${parseFloat(item?.price)}</td>
+                        <td>{formatCurrency(item?.price)}</td>
                         <td>
                           <QuantitySelector
                             quantity={item.quantity}
@@ -156,12 +162,14 @@ const Cart = () => {
                               )
                             }
                             min={0}
-                            max={item?.stock || 99}
+                            max={item?.stock ?? 99}
                             size="sm"
                           />
                         </td>
                         <td className="fw-medium">
-                          ${parseFloat(item?.price) * item?.quantity}
+                          {formatCurrency(
+                            parseFloat(item?.price) * item?.quantity
+                          )}
                         </td>
                         <td className="fw-medium">
                           {item.tax_percent}%
@@ -198,20 +206,24 @@ const Cart = () => {
 
               <div className="d-flex justify-content-between mb-2">
                 <span className="text-muted">Subtotal</span>
-                <span>${state?.subtotal}</span>
+                <span>{formatCurrency(state?.subtotal)}</span>
               </div>
 
               
               <div className="d-flex justify-content-between mb-2">
                 <span className="text-muted">Tax</span>
-                <span>${state?.total - state?.subtotal}</span>
+                <span>
+                  {formatCurrency(state?.total - state?.subtotal)}
+                </span>
               </div>
 
               <hr className="my-3" />
 
               <div className="d-flex justify-content-between mb-4">
                 <span className="h5 fw-bold">Total</span>
-                <span className="h5 fw-bold text-primary">${state?.total}</span>
+                <span className="h5 fw-bold text-primary">
+                  {formatCurrency(state?.total)}
+                </span>
               </div>
 
               <button

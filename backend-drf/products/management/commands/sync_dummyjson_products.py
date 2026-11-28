@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from products.currency import usd_to_inr
 from products.integrations.dummyjson import fetch_all_products, map_external_category
 from products.models import Product
 
@@ -102,6 +103,12 @@ class Command(BaseCommand):
             raise CommandError(
                 f"DummyJSON product {external_id} has a price outside the "
                 "supported range."
+            )
+        price = usd_to_inr(price)
+        if price >= Decimal("100000000"):
+            raise CommandError(
+                f"DummyJSON product {external_id} has an INR price outside "
+                "the supported range."
             )
 
         image_urls = external_product.get("images") or []

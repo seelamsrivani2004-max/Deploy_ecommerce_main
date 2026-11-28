@@ -5,6 +5,7 @@ import QuantitySelector from "../components/QuantitySelector";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
+import { formatCurrency } from "../utils/currency";
 
 const ProductDetail = () => {
   const [product, setProduct] = useState(null);
@@ -307,21 +308,14 @@ const ProductDetail = () => {
 
               <div className="mb-3">
                 <span className="h2 text-primary fw-bold">
-                  ${product?.price}
+                  {formatCurrency(product?.price)}
                 </span>
-                <span className="ms-3 text-muted">
-                  {product?.stock > 0 ? (
-                    <>
-                      <i className="bi bi-check-circle-fill text-success me-1"></i>
-                      {product?.stock} in stock
-                    </>
-                  ) : (
-                    <>
-                      <i className="bi bi-x-circle-fill text-danger me-1"></i>
-                      Out of stock
-                    </>
-                  )}
-                </span>
+                {product?.stock === 0 && (
+                  <span className="ms-3 text-danger">
+                    <i className="bi bi-x-circle-fill me-1"></i>
+                    Out of stock
+                  </span>
+                )}
               </div>
 
               <p className="lead mb-4">{product?.description}</p>

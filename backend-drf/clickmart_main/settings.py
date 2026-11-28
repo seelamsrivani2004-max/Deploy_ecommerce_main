@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 from datetime import timedelta
+from decimal import Decimal
 from decouple import config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -168,6 +169,7 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = config('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
 DUMMYJSON_PRODUCTS_URL = config('DUMMYJSON_PRODUCTS_URL')
+USD_TO_INR_RATE = Decimal(config('USD_TO_INR_RATE', default='92.976116'))
 
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',

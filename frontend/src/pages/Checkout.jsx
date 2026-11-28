@@ -4,6 +4,7 @@ import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
 import { GUEST_CART_KEY } from "../api/cart";
+import { formatCurrency } from "../utils/currency";
 
 const Checkout = () => {
   const { state: cartState, dispatch } = useCart();
@@ -586,6 +587,14 @@ const Checkout = () => {
                           <small className="fw-semibold">
                             {item?.product_name}
                           </small>
+                          {item?.stock === 0 && (
+                            <>
+                              <br />
+                              <small className="text-danger">
+                                Out of stock
+                              </small>
+                            </>
+                          )}
                           {(item?.size || item?.color) && (
                             <>
                               <br />
@@ -606,7 +615,7 @@ const Checkout = () => {
                         </div>
                       </div>
                       <small className="fw-semibold">
-                        ${item?.price * item?.quantity}
+                        {formatCurrency(item?.price * item?.quantity)}
                       </small>
                     </div>
                   ))}
@@ -614,7 +623,7 @@ const Checkout = () => {
                 <hr />
                 <div className="d-flex justify-content-between mb-2">
                   <span>Subtotal:</span>
-                  <span>${cartState?.subtotal}</span>
+                  <span>{formatCurrency(cartState?.subtotal)}</span>
                 </div>
                 <div className="d-flex justify-content-between mb-2">
                   <span>Shipping:</span>
@@ -622,13 +631,15 @@ const Checkout = () => {
                 </div>
                 <div className="d-flex justify-content-between mb-3">
                   <span>Tax:</span>
-                  <span>${cartState?.total - cartState?.subtotal}</span>
+                  <span>
+                    {formatCurrency(cartState?.total - cartState?.subtotal)}
+                  </span>
                 </div>
                 <hr />
                 <div className="d-flex justify-content-between mb-3">
                   <strong>Total:</strong>
                   <strong className="text-primary h5">
-                    ${cartState?.total}
+                    {formatCurrency(cartState?.total)}
                   </strong>
                 </div>
                 <div className="text-center text-muted">

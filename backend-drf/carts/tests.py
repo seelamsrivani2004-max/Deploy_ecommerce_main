@@ -51,6 +51,19 @@ class CartVariantTests(TestCase):
             {"M", "L"},
         )
 
+    def test_cart_response_includes_stock_for_out_of_stock_products(self):
+        CartItem.objects.create(
+            cart=Cart.objects.create(user=self.user),
+            product=self.product,
+        )
+        self.product.stock = 0
+        self.product.save(update_fields=["stock"])
+
+        response = self.client.get("/api/v1/cart/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["items"][0]["stock"], 0)
+
     def test_guest_cart_merge_keeps_variants_separate_and_rejects_invalid_data(self):
         cart = Cart.objects.create(user=self.user)
         existing_item = CartItem.objects.create(

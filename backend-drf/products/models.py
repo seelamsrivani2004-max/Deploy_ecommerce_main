@@ -76,7 +76,12 @@ class Product(models.Model):
     subcategory = models.CharField(max_length=80, blank=True, default="")
     sizes = models.JSONField(default=list, blank=True)
     colors = models.JSONField(default=list, blank=True)
-    price = models.DecimalField(max_digits=10, decimal_places=2)
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        verbose_name="Price (INR)",
+        help_text="Enter the price in Indian rupees (INR).",
+    )
     stock = models.PositiveIntegerField()
     tax_percent = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
     is_active = models.BooleanField(default=True)

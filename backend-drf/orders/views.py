@@ -63,13 +63,16 @@ class PlaceOrderView(APIView):
 
         for item in cart_items:
             if item.product.stock < item.quantity:
+                details = (
+                    f"{item.product.name} is out of stock."
+                    if item.product.stock == 0
+                    else (
+                        f"The requested quantity for {item.product.name} "
+                        "is unavailable."
+                    )
+                )
                 return Response(
-                    {
-                        "details": (
-                            f"Only {item.product.stock} is left for "
-                            f"{item.product.name}."
-                        )
-                    },
+                    {"details": details},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
