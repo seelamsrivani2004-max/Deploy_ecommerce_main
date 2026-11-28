@@ -86,10 +86,9 @@ const Products = () => {
                 {/* Image */}
                 <div className="product-image-wrapper overflow-hidden">
                   <img
-                    src={product?.image}
+                    src={product?.images?.[0] || product?.image}
                     alt={product?.name}
                     className="product-image w-100"
-                    style={{ height: "200px", objectFit: "cover" }}
                   />
                 </div>
 

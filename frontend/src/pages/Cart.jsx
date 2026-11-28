@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import QuantitySelector from "../components/QuantitySelector";
 import { useCart } from "../context/CartContext";
@@ -9,7 +9,7 @@ const Cart = () => {
   const navigate = useNavigate();
   const { api } = useAxios();
 
-  const fetchCartData = async () => {
+  const fetchCartData = useCallback(async () => {
     dispatch({ type: "START_LOADING" });
     try {
       const response = await api.get("/cart/");
@@ -27,11 +27,11 @@ const Cart = () => {
       console.error("Fetch error", err);
       dispatch({ type: "STOP_LOADING" });
     }
-  };
+  }, [api, dispatch]);
 
   useEffect(() => {
     fetchCartData();
-  }, []);
+  }, [fetchCartData]);
 
   const handleQuantityChange = async (itemId, currentQty, newQty) => {
     const change = newQty - currentQty;
@@ -113,6 +113,16 @@ const Cart = () => {
                           <div className="fw-medium text-dark">
                             {item?.product_name}
                           </div>
+                          {(item?.size || item?.color) && (
+                            <small className="text-muted">
+                              {[
+                                item.size && `Size: ${item.size}`,
+                                item.color && `Color: ${item.color}`,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </small>
+                          )}
                         </td>
                         <td>${parseFloat(item?.price)}</td>
                         <td>

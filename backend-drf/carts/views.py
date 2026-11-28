@@ -31,12 +31,37 @@ class AddToCartView(APIView):
         
         # get the product
         product = get_object_or_404(Product, id=product_id, is_active=True)
+        size = request.data.get("size") or ""
+        color = request.data.get("color") or ""
+        if not isinstance(size, str) or not isinstance(color, str):
+            return Response(
+                {"error": "Size and color selections must be strings."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        for option_name, selected_option in (("sizes", size), ("colors", color)):
+            available_options = getattr(product, option_name)
+            if available_options and selected_option not in available_options:
+                return Response(
+                    {"error": f"Select a valid {option_name[:-1]} for this product."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if not available_options and selected_option:
+                return Response(
+                    {"error": f"This product does not have {option_name} options."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         
         # get or create the cart
         cart, _ = Cart.objects.get_or_create(user=request.user)
 
         # get or create cartitem
-        item, created = CartItem.objects.get_or_create(cart=cart, product=product)
+        item, created = CartItem.objects.get_or_create(
+            cart=cart,
+            product=product,
+            size=size,
+            color=color,
+        )
 
         if not created: # cart item already exist
             # item.quantity = item.quantity + quantity

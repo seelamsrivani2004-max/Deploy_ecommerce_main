@@ -1,3 +1,81 @@
-from django.test import TestCase
+from io import BytesIO
 
-# Create your tests here.
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from PIL import Image
+
+from .admin import ProductAdminForm
+from .models import Product, ProductImage
+from .serializers import ProductSerializer
+
+
+class ProductImageResizeTests(TestCase):
+    def upload_image(self, name, size):
+        image_buffer = BytesIO()
+        Image.new("RGB", size, color="red").save(image_buffer, format="JPEG")
+        return SimpleUploadedFile(
+            name,
+            image_buffer.getvalue(),
+            content_type="image/jpeg",
+        )
+
+    def test_large_image_is_resized_without_changing_aspect_ratio(self):
+        product = Product.objects.create(
+            name="Large image product",
+            price="10.00",
+            stock=1,
+            image=self.upload_image("large.jpg", (1600, 800)),
+        )
+        self.addCleanup(product.image.delete, save=False)
+
+        with product.image.open("rb") as uploaded_image:
+            with Image.open(uploaded_image) as image:
+                self.assertEqual(image.size, (800, 400))
+
+    def test_smaller_image_is_not_upscaled(self):
+        product = Product.objects.create(
+            name="Small image product",
+            price="10.00",
+            stock=1,
+            image=self.upload_image("small.jpg", (400, 200)),
+        )
+        self.addCleanup(product.image.delete, save=False)
+
+        with product.image.open("rb") as uploaded_image:
+            with Image.open(uploaded_image) as image:
+                self.assertEqual(image.size, (400, 200))
+
+    def test_gallery_images_are_returned_with_the_primary_image(self):
+        product = Product.objects.create(
+            name="Gallery product",
+            price="10.00",
+            stock=1,
+            image=self.upload_image("primary.jpg", (400, 200)),
+        )
+        gallery_image = ProductImage.objects.create(
+            product=product,
+            image=self.upload_image("gallery.jpg", (400, 200)),
+        )
+        self.addCleanup(product.image.delete, save=False)
+        self.addCleanup(gallery_image.image.delete, save=False)
+
+        self.assertEqual(len(ProductSerializer(product).data["images"]), 2)
+
+    def test_admin_option_fields_are_checkboxes_and_save_selected_values(self):
+        form = ProductAdminForm(
+            data={
+                "name": "Fabric product",
+                "description": "",
+                "sizes": ["M", "L"],
+                "colors": ["Blue", "Black"],
+                "price": "10.00",
+                "stock": 1,
+                "tax_percent": "0.00",
+                "is_active": True,
+            }
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        product = form.save()
+        self.assertEqual(product.sizes, ["M", "L"])
+        self.assertEqual(product.colors, ["Blue", "Black"])

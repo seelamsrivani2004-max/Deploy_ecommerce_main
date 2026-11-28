@@ -53,6 +53,8 @@ class PlaceOrderView(APIView):
                 order = order,
                 product = item.product,
                 quantity = item.quantity,
+                size = item.size,
+                color = item.color,
                 price = item.product.price,
                 total_price = item.total_price
             )

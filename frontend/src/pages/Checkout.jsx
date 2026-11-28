@@ -19,6 +19,7 @@ const Checkout = () => {
   });
 
   const [errors, setErrors] = useState({});
+  const [orderError, setOrderError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [profile, setProfile] = useState(null);
@@ -80,6 +81,7 @@ const Checkout = () => {
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
     setIsProcessing(true);
+    setOrderError("");
 
     try {
       const response = await api.post("/orders/place/", {
@@ -100,8 +102,12 @@ const Checkout = () => {
       }
     } catch (error) {
       console.error("Order error:", error);
-      const errorMsg =
-        error.response?.data?.message || "Order placement failed";
+      setOrderError(
+        error.response?.data?.details ||
+          error.response?.data?.error ||
+          error.response?.data?.message ||
+          "Order placement failed"
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -281,6 +287,11 @@ const Checkout = () => {
                   <h5 className="mb-0">Payment Method</h5>
                 </div>
                 <div className="card-body text-center py-4">
+                  {orderError && (
+                    <div className="alert alert-danger" role="alert">
+                      {orderError}
+                    </div>
+                  )}
                   <div className="mb-4">
                     <i className="bi bi-credit-card-2-back display-4 text-muted"></i>
                     <p className="mt-2 text-muted">
@@ -336,6 +347,19 @@ const Checkout = () => {
                           <small className="fw-semibold">
                             {item?.product_name}
                           </small>
+                          {(item?.size || item?.color) && (
+                            <>
+                              <br />
+                              <small className="text-muted">
+                                {[
+                                  item.size && `Size: ${item.size}`,
+                                  item.color && `Color: ${item.color}`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </small>
+                            </>
+                          )}
                           <br />
                           <small className="text-muted">
                             Qty: {item?.quantity}

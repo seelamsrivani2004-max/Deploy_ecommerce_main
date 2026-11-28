@@ -50,7 +50,7 @@ body {
 
 .product-image {
   height: 200px;
-  object-fit: cover;
+  object-fit: contain;
   width: 100%;
 }
 
@@ -124,6 +124,74 @@ body {
   max-height: 500px;
   object-fit: cover;
   border-radius: 8px;
+}
+
+.product-gallery {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #f8f9fa;
+}
+
+.product-gallery-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.product-gallery-placeholder {
+  color: #6c757d;
+}
+
+.product-gallery-control {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.product-gallery-previous {
+  left: 1rem;
+}
+
+.product-gallery-next {
+  right: 1rem;
+}
+
+.product-gallery-indicators {
+  position: absolute;
+  right: 0;
+  bottom: 1rem;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.product-gallery-indicator {
+  width: 0.6rem;
+  height: 0.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(33, 37, 41, 0.35);
+}
+
+.product-gallery-indicator.active {
+  background: #0d6efd;
 }
 
 .fade-in {

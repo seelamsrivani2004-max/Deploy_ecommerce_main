@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import QuantitySelector from "../components/QuantitySelector";
@@ -8,6 +8,10 @@ import { useAxios } from "../hooks/useAxios";
 
 const ProductDetail = () => {
   const [product, setProduct] = useState(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [selectedSize, setSelectedSize] = useState("");
+  const [selectedColor, setSelectedColor] = useState("");
+  const [cartError, setCartError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { id } = useParams();
@@ -18,8 +22,29 @@ const ProductDetail = () => {
   const { auth } = useAuth();
   const accessToken = auth?.accessToken;
 
-  const cartItem = state.items.find((item) => item.product === product?.id);
+  const cartItem = state.items.find(
+    (item) =>
+      item.product === product?.id &&
+      item.size === selectedSize &&
+      item.color === selectedColor
+  );
   const isInCart = !!cartItem;
+  const productImages =
+    product?.images?.length > 0
+      ? product.images
+      : product?.image
+        ? [product.image]
+        : [];
+
+  useEffect(() => {
+    if (productImages.length < 2) return undefined;
+    const intervalId = window.setInterval(() => {
+      setActiveImageIndex(
+        (currentIndex) => (currentIndex + 1) % productImages.length
+      );
+    }, 3500);
+    return () => window.clearInterval(intervalId);
+  }, [productImages.length]);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -27,6 +52,9 @@ const ProductDetail = () => {
         setLoading(true);
         const response = await api.get(`/products/${id}/`);
         setProduct(response.data);
+        setActiveImageIndex(0);
+        setSelectedSize("");
+        setSelectedColor("");
         setError(null);
       } catch (err) {
         console.error("Error fetching product details:", err);
@@ -43,9 +71,9 @@ const ProductDetail = () => {
     if (id) {
       fetchProduct();
     }
-  }, [id, api]);
+  }, [id]);
 
-  const fetchCartData = async () => {
+  const fetchCartData = useCallback(async () => {
     dispatch({ type: "START_LOADING" });
     try {
       const response = await axiosapi.get("/cart/");
@@ -63,13 +91,14 @@ const ProductDetail = () => {
         },
       });
     } catch (err) {
+      console.error("Failed to load cart:", err);
       dispatch({ type: "STOP_LOADING" });
     }
-  };
+  }, [axiosapi, dispatch]);
 
   useEffect(() => {
     fetchCartData();
-  }, []);
+  }, [fetchCartData]);
 
   const handleUpdateQuantity = async (itemId, change) => {
     try {
@@ -82,12 +111,23 @@ const ProductDetail = () => {
 
   const handleAddToCart = async () => {
     if (!accessToken) return navigate("/login");
+    if (product.sizes?.length && !selectedSize) {
+      setCartError("Please select a size.");
+      return;
+    }
+    if (product.colors?.length && !selectedColor) {
+      setCartError("Please select a color.");
+      return;
+    }
     try {
       const response = await axiosapi.post("/cart/add/", {
         product_id: product.id,
         quantity: 1,
+        size: selectedSize,
+        color: selectedColor,
       });
 
+      setCartError("");
       dispatch({
         type: "SET_CART",
         payload: {
@@ -99,8 +139,7 @@ const ProductDetail = () => {
       });
     } catch (err) {
       console.error("Failed to add to cart:", err);
-      const errorMessage =
-        err.response?.data?.error || "Failed to add to cart.";
+      setCartError(err.response?.data?.error || "Failed to add to cart.");
     }
   };
 
@@ -166,11 +205,64 @@ const ProductDetail = () => {
 
           <div className="row mb-5">
             <div className="col-lg-6 mb-4">
-              <img
-                src={product?.image}
-                alt={product?.name}
-                className="img-fluid w-100 rounded shadow-sm"
-              />
+              <div className="product-gallery">
+                {productImages.length > 0 ? (
+                  <>
+                    <img
+                      src={productImages[activeImageIndex]}
+                      alt={`${product.name} ${activeImageIndex + 1}`}
+                      className="product-gallery-image"
+                    />
+                    {productImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          className="product-gallery-control product-gallery-previous"
+                          aria-label="Previous product image"
+                          onClick={() =>
+                            setActiveImageIndex(
+                              (activeImageIndex - 1 + productImages.length) %
+                                productImages.length
+                            )
+                          }
+                        >
+                          <i className="bi bi-chevron-left" />
+                        </button>
+                        <button
+                          type="button"
+                          className="product-gallery-control product-gallery-next"
+                          aria-label="Next product image"
+                          onClick={() =>
+                            setActiveImageIndex(
+                              (activeImageIndex + 1) % productImages.length
+                            )
+                          }
+                        >
+                          <i className="bi bi-chevron-right" />
+                        </button>
+                        <div className="product-gallery-indicators">
+                          {productImages.map((image, index) => (
+                            <button
+                              key={`${image}-${index}`}
+                              type="button"
+                              className={`product-gallery-indicator ${
+                                index === activeImageIndex ? "active" : ""
+                              }`}
+                              aria-label={`Show product image ${index + 1}`}
+                              aria-current={index === activeImageIndex}
+                              onClick={() => setActiveImageIndex(index)}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <div className="product-gallery-placeholder">
+                    No image available
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="col-lg-6">
@@ -196,6 +288,64 @@ const ProductDetail = () => {
               </div>
 
               <p className="lead mb-4">{product?.description}</p>
+
+              {product.sizes?.length > 0 && (
+                <fieldset className="mb-4">
+                  <legend className="fs-6 fw-semibold">Select size</legend>
+                  <div className="d-flex flex-wrap gap-2">
+                    {product.sizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        className={`btn ${
+                          selectedSize === size
+                            ? "btn-primary"
+                            : "btn-outline-secondary"
+                        }`}
+                        aria-pressed={selectedSize === size}
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setCartError("");
+                        }}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              {product.colors?.length > 0 && (
+                <fieldset className="mb-4">
+                  <legend className="fs-6 fw-semibold">Select color</legend>
+                  <div className="d-flex flex-wrap gap-2">
+                    {product.colors.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className={`btn ${
+                          selectedColor === color
+                            ? "btn-primary"
+                            : "btn-outline-secondary"
+                        }`}
+                        aria-pressed={selectedColor === color}
+                        onClick={() => {
+                          setSelectedColor(color);
+                          setCartError("");
+                        }}
+                      >
+                        {color}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              {cartError && (
+                <div className="alert alert-danger py-2" role="alert">
+                  {cartError}
+                </div>
+              )}
 
               {/* Conditional Quantity Section */}
               <div className="mb-4">
