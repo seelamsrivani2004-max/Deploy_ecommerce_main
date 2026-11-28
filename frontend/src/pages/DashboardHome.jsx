@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import OrderDetail from "../components/OrderDetail";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
 
 const DashboardHome = () => {
   const [profile, setProfile] = useState(null);
-  const [ordeers, setOrdeers] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [selectedOrderId, setSelectedOrderId] = useState(null);
 
   const { auth } = useAuth();
   const accessToken = auth?.accessToken;
@@ -22,7 +25,7 @@ const DashboardHome = () => {
         ]);
 
         setProfile(profileRes.data);
-        setOrdeers(ordersRes.data);
+        setOrders([...ordersRes.data].reverse());
       } catch (error) {
         console.error("Failed to fetch dashboard data:", error);
       } finally {
@@ -78,8 +81,14 @@ const DashboardHome = () => {
 
         {/* Profile Detail Card */}
         <section className="card border-0 shadow-sm mb-4">
-          <div className="card-header bg-white py-3 border-bottom-0">
+          <div className="card-header bg-white py-3 border-bottom-0 d-flex justify-content-between align-items-center">
             <h5 className="mb-0 fw-bold">Profile Details</h5>
+            <Link
+              to="/dashboard/profile"
+              className="btn btn-outline-primary btn-sm"
+            >
+              Edit profile
+            </Link>
           </div>
           <div className="card-body">
             <div className="row g-3">
@@ -93,6 +102,14 @@ const DashboardHome = () => {
                 </label>
                 <span className="fw-semibold">{profile?.email}</span>
               </div>
+              <div className="col-sm-6">
+                <label className="text-muted small d-block">Name</label>
+                <span className="fw-semibold">
+                  {[profile?.first_name, profile?.last_name]
+                    .filter(Boolean)
+                    .join(" ") || "Not provided"}
+                </span>
+              </div>
             </div>
           </div>
         </section>
@@ -100,10 +117,13 @@ const DashboardHome = () => {
         {/* Recent Orders Table */}
         <section className="card border-0 shadow-sm">
           <div className="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom-0">
-            <h5 className="mb-0 fw-bold">Recent Orders</h5>
-            <button className="btn btn-link text-decoration-none btn-sm">
+            <h5 className="mb-0 fw-bold">Orders</h5>
+            <Link
+              to="/dashboard/orders"
+              className="btn btn-link text-decoration-none btn-sm"
+            >
               View All
-            </button>
+            </Link>
           </div>
           <div className="table-responsive">
             <table className="table align-middle mb-0 text-nowrap">
@@ -113,13 +133,14 @@ const DashboardHome = () => {
                   <th>Date</th>
                   <th>Subtotal</th>
                   <th>Total (Inc. Tax)</th>
+                  <th>Payment</th>
                   <th>Status</th>
                   <th className="text-end pe-4">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {ordeers.length > 0 ? (
-                  ordeers.slice(0, 4).map((order) => {
+                {orders.length > 0 ? (
+                  orders.map((order) => {
                     const { color, textClass } = getStatusSettings(
                       order.status
                     );
@@ -134,6 +155,11 @@ const DashboardHome = () => {
                         <td>${order.subtotal}</td>
                         <td className="fw-bold">${order.grand_total}</td>
                         <td>
+                          {order.payment_method === "DEMO_CARD"
+                            ? "Demo card"
+                            : "Cash on delivery"}
+                        </td>
+                        <td>
                           <span
                             className={`badge bg-${color}-subtle ${textClass} border border-${color}-subtle px-3 py-2 rounded-pill`}
                             style={{ fontSize: "0.75rem" }}
@@ -142,7 +168,10 @@ const DashboardHome = () => {
                           </span>
                         </td>
                         <td className="text-end pe-4">
-                          <button className="btn btn-sm btn-light border">
+                          <button
+                            className="btn btn-sm btn-light border"
+                            onClick={() => setSelectedOrderId(order.id)}
+                          >
                             Details
                           </button>
                         </td>
@@ -151,7 +180,7 @@ const DashboardHome = () => {
                   })
                 ) : (
                   <tr>
-                    <td colSpan="6" className="text-center py-4 text-muted">
+                    <td colSpan="7" className="text-center py-4 text-muted">
                       No orders found.
                     </td>
                   </tr>
@@ -160,6 +189,11 @@ const DashboardHome = () => {
             </table>
           </div>
         </section>
+        <OrderDetail
+          orderId={selectedOrderId}
+          isOpen={Boolean(selectedOrderId)}
+          onClose={() => setSelectedOrderId(null)}
+        />
       </main>
     </>
   );

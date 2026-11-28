@@ -12,11 +12,30 @@ class Order(models.Model):
         ('CONFIRMED', 'Confirmed'),
         ('DELIVERED', 'Delivered')
     ]
+    PAYMENT_METHOD_CHOICES = [
+        ("CASH_ON_DELIVERY", "Cash on delivery"),
+        ("DEMO_CARD", "Demo card payment"),
+    ]
+    PAYMENT_STATUS_CHOICES = [
+        ("PENDING", "Pending"),
+        ("PAID", "Paid"),
+    ]
+
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     subtotal = models.DecimalField(max_digits=10, decimal_places=2)
     tax_amount = models.DecimalField(max_digits=10, decimal_places=2)
     grand_total = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PAYMENT_METHOD_CHOICES,
+        default="CASH_ON_DELIVERY",
+    )
+    payment_status = models.CharField(
+        max_length=20,
+        choices=PAYMENT_STATUS_CHOICES,
+        default="PENDING",
+    )
     address = models.CharField(max_length=200, blank=True, null=True)
     phone = models.CharField(max_length=15, blank=True, null=True)
     city = models.CharField(max_length=20, blank=True, null=True)

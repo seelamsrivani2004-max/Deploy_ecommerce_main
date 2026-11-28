@@ -39,8 +39,8 @@ const OrderSuccess = () => {
             </div>
 
             <p className="text-muted mt-5 small">
-              A confirmation email has been sent to your registered email
-              address.
+              You can review your items, payment method, and delivery details
+              in your dashboard.
             </p>
           </div>
         </div>

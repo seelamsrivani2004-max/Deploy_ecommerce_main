@@ -20,6 +20,14 @@ const Checkout = () => {
   });
 
   const [errors, setErrors] = useState({});
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [cardDetails, setCardDetails] = useState({
+    name: "",
+    number: "",
+    expiry: "",
+    cvv: "",
+  });
+  const [paymentErrors, setPaymentErrors] = useState({});
   const [orderError, setOrderError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -114,18 +122,17 @@ const Checkout = () => {
     if (validateShippingForm()) setCurrentStep(2);
   };
 
-  const handlePaymentSubmit = async (e) => {
-    e.preventDefault();
+  const handlePlaceOrder = async (method) => {
     setIsProcessing(true);
     setOrderError("");
 
     try {
       const response = await api.post("/orders/place/", {
         shippingAddress: shippingAddress,
+        payment_method: method,
       });
 
       if (response.status === 201 || response.status === 200) {
-        navigate(`/order/success/${response.data.id || ""}`);
         dispatch({
           type: "SET_CART",
           payload: {
@@ -136,6 +143,7 @@ const Checkout = () => {
           },
         });
         localStorage.removeItem(GUEST_CART_KEY);
+        navigate(`/order/success/${response.data.id || ""}`);
       }
     } catch (error) {
       console.error("Order error:", error);
@@ -148,6 +156,36 @@ const Checkout = () => {
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleCardPaymentSubmit = async (e) => {
+    e.preventDefault();
+    const newErrors = {};
+    const cardNumber = cardDetails.number.replace(/\D/g, "");
+
+    if (!cardDetails.name.trim()) newErrors.name = "Name is required.";
+    if (cardNumber.length < 12 || cardNumber.length > 19) {
+      newErrors.number = "Enter a valid demo card number.";
+    }
+    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardDetails.expiry)) {
+      newErrors.expiry = "Use MM/YY format.";
+    }
+    if (!/^\d{3,4}$/.test(cardDetails.cvv)) {
+      newErrors.cvv = "Enter a 3 or 4 digit security code.";
+    }
+
+    setPaymentErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
+    await handlePlaceOrder("DEMO_CARD");
+  };
+
+  const updateCardDetails = (field, value) => {
+    setCardDetails((currentDetails) => ({
+      ...currentDetails,
+      [field]: value,
+    }));
+    setPaymentErrors((currentErrors) => ({ ...currentErrors, [field]: "" }));
   };
 
   return (
@@ -321,30 +359,202 @@ const Checkout = () => {
             {currentStep === 2 && (
               <div className="card mb-4">
                 <div className="card-header">
-                  <h5 className="mb-0">Payment Method</h5>
+                  <h5 className="mb-0">Choose how to pay</h5>
                 </div>
-                <div className="card-body text-center py-4">
+                <div className="card-body py-4">
                   {orderError && (
                     <div className="alert alert-danger" role="alert">
                       {orderError}
                     </div>
                   )}
-                  <div className="mb-4">
-                    <i className="bi bi-credit-card-2-back display-4 text-muted"></i>
-                    <p className="mt-2 text-muted">
-                      For this demo, we are using "Cash on Delivery" or "Secure
-                      Bank Transfer".
-                    </p>
-                  </div>
+                  <p className="text-muted">
+                    Select cash on delivery or use the simulated card payment.
+                  </p>
                   <div className="alert alert-light border text-start">
                     <h6>Shipping to:</h6>
                     <p className="small mb-0">
-                      {shippingAddress.firstName} {shippingAddress.lastName}
-                      <br />
                       {shippingAddress.address}, {shippingAddress.city},{" "}
                       {shippingAddress.state} {shippingAddress.zipCode}
+                      <br />
+                      {shippingAddress.phone}
                     </p>
                   </div>
+
+                  <div className="row g-3 mb-4">
+                    <div className="col-md-6">
+                      <button
+                        type="button"
+                        className={`payment-option w-100 ${
+                          paymentMethod === "CASH_ON_DELIVERY" ? "selected" : ""
+                        }`}
+                        aria-pressed={paymentMethod === "CASH_ON_DELIVERY"}
+                        onClick={() => setPaymentMethod("CASH_ON_DELIVERY")}
+                      >
+                        <i className="bi bi-truck fs-3 text-primary"></i>
+                        <span className="fw-semibold">Cash on delivery</span>
+                        <small className="text-muted">
+                          Pay when your order arrives
+                        </small>
+                      </button>
+                    </div>
+                    <div className="col-md-6">
+                      <button
+                        type="button"
+                        className={`payment-option w-100 ${
+                          paymentMethod === "DEMO_CARD" ? "selected" : ""
+                        }`}
+                        aria-pressed={paymentMethod === "DEMO_CARD"}
+                        onClick={() => setPaymentMethod("DEMO_CARD")}
+                      >
+                        <div className="d-flex gap-2">
+                          <span className="payment-card-logo visa">VISA</span>
+                          <span className="payment-card-logo mastercard">
+                            <span />
+                            <span />
+                          </span>
+                        </div>
+                        <span className="fw-semibold">Proceed to pay</span>
+                        <small className="text-muted">
+                          Simulated card payment for demo only
+                        </small>
+                      </button>
+                    </div>
+                  </div>
+
+                  {paymentMethod === "CASH_ON_DELIVERY" && (
+                    <button
+                      type="button"
+                      className="btn btn-success"
+                      onClick={() => handlePlaceOrder("CASH_ON_DELIVERY")}
+                      disabled={isProcessing}
+                    >
+                      {isProcessing
+                        ? "Confirming order..."
+                        : "Confirm cash on delivery"}
+                    </button>
+                  )}
+
+                  {paymentMethod === "DEMO_CARD" && (
+                    <form
+                      className="border rounded-3 p-3 p-md-4 mb-4"
+                      onSubmit={handleCardPaymentSubmit}
+                    >
+                      <div className="payment-card-preview mb-3">
+                        <div className="d-flex justify-content-between">
+                          <span>CLICKMART DEMO</span>
+                          <i className="bi bi-wifi fs-5" />
+                        </div>
+                        <i className="bi bi-credit-card-2-front payment-card-chip" />
+                        <div className="payment-card-number">
+                          {cardDetails.number || "•••• •••• •••• 4242"}
+                        </div>
+                        <div className="d-flex justify-content-between">
+                          <span>{cardDetails.name || "CARDHOLDER NAME"}</span>
+                          <span>{cardDetails.expiry || "MM/YY"}</span>
+                        </div>
+                      </div>
+                      <div className="alert alert-warning text-start small">
+                        Demo payment only. Do not enter real card details. No
+                        actual charge will be made.
+                      </div>
+                      <div className="row text-start">
+                        <div className="col-12 mb-3">
+                          <label className="form-label" htmlFor="card-name">
+                            Name on card
+                          </label>
+                          <input
+                            id="card-name"
+                            className={`form-control ${
+                              paymentErrors.name ? "is-invalid" : ""
+                            }`}
+                            autoComplete="cc-name"
+                            value={cardDetails.name}
+                            onChange={(event) =>
+                              updateCardDetails("name", event.target.value)
+                            }
+                          />
+                          <div className="invalid-feedback">
+                            {paymentErrors.name}
+                          </div>
+                        </div>
+                        <div className="col-md-6 mb-3">
+                          <label className="form-label" htmlFor="card-number">
+                            Card number
+                          </label>
+                          <input
+                            id="card-number"
+                            className={`form-control ${
+                              paymentErrors.number ? "is-invalid" : ""
+                            }`}
+                            inputMode="numeric"
+                            autoComplete="cc-number"
+                            maxLength={23}
+                            value={cardDetails.number}
+                            onChange={(event) =>
+                              updateCardDetails("number", event.target.value)
+                            }
+                          />
+                          <div className="invalid-feedback">
+                            {paymentErrors.number}
+                          </div>
+                        </div>
+                        <div className="col-6 col-md-3 mb-3">
+                          <label className="form-label" htmlFor="card-expiry">
+                            Expiry
+                          </label>
+                          <input
+                            id="card-expiry"
+                            className={`form-control ${
+                              paymentErrors.expiry ? "is-invalid" : ""
+                            }`}
+                            placeholder="MM/YY"
+                            autoComplete="cc-exp"
+                            maxLength={5}
+                            value={cardDetails.expiry}
+                            onChange={(event) =>
+                              updateCardDetails("expiry", event.target.value)
+                            }
+                          />
+                          <div className="invalid-feedback">
+                            {paymentErrors.expiry}
+                          </div>
+                        </div>
+                        <div className="col-6 col-md-3 mb-3">
+                          <label className="form-label" htmlFor="card-cvv">
+                            Security code
+                          </label>
+                          <input
+                            id="card-cvv"
+                            className={`form-control ${
+                              paymentErrors.cvv ? "is-invalid" : ""
+                            }`}
+                            inputMode="numeric"
+                            autoComplete="cc-csc"
+                            maxLength={4}
+                            value={cardDetails.cvv}
+                            onChange={(event) =>
+                              updateCardDetails("cvv", event.target.value)
+                            }
+                          />
+                          <div className="invalid-feedback">
+                            {paymentErrors.cvv}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="d-flex justify-content-end">
+                        <button
+                          type="submit"
+                          className="btn btn-primary"
+                          disabled={isProcessing}
+                        >
+                          {isProcessing
+                            ? "Processing demo payment..."
+                            : "Pay and place order"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
                   <div className="d-flex justify-content-between">
                     <button
                       type="button"
@@ -352,14 +562,6 @@ const Checkout = () => {
                       onClick={() => setCurrentStep(1)}
                     >
                       <i className="bi bi-arrow-left me-2"></i>Back to Shipping
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-success"
-                      onClick={handlePaymentSubmit}
-                      disabled={isProcessing}
-                    >
-                      {isProcessing ? "Processing..." : "Place Order"}
                     </button>
                   </div>
                 </div>

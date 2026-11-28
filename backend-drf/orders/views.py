@@ -1,7 +1,10 @@
-from django.shortcuts import get_object_or_404, render
+import logging
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
-from carts.models import Cart, CartItem
+from carts.models import Cart
 from rest_framework.response import Response
 from .models import Order, OrderItem
 from .serializers import OrderSerializer
@@ -9,65 +12,98 @@ from rest_framework import status
 from .utils import send_order_notification
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 
+logger = logging.getLogger(__name__)
+
+
+def send_order_notification_safely(order):
+    try:
+        send_order_notification(order)
+    except Exception:
+        # Email is noncritical; it must not turn a committed order into a failed response.
+        logger.exception("Could not send confirmation email for order %s.", order.id)
+
 
 class PlaceOrderView(APIView):
-    # the user be logged in
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request):
-        # check if the cart is empty
-        cart = Cart.objects.get(user=request.user)
         shipping_address = request.data.get("shippingAddress")
-        if not cart or cart.items.count() == 0:
-            return Response({'error': 'Cart is empty'})
-
-        # create the order
-        order = Order.objects.create(
-            user = request.user,
-            subtotal = cart.subtotal,
-            tax_amount = cart.tax_amount,
-            grand_total = cart.grand_total,
-            address = shipping_address.get("address"),
-            phone = shipping_address.get("phone"),
-            city = shipping_address.get("city"),
-            state = shipping_address.get("state"),
-            zip_code = shipping_address.get("zipCode"),
-        )
-
-        # Loop through the cart items
-        for item in cart.items.all():
-            product = item.product
-            
-            # check quantity
-            if product.stock < item.quantity:
-                return Response({"details": f'Only {product.stock} is left for {product.name}'},
-                                status=status.HTTP_400_BAD_REQUEST)
-            
-            # Decrease the product quantity
-            product.stock -= item.quantity # product.stock = product.stock - item.quantity
-            product.save()
-
-        # create order items
-        for item in cart.items.all():
-            OrderItem.objects.create(
-                order = order,
-                product = item.product,
-                quantity = item.quantity,
-                size = item.size,
-                color = item.color,
-                price = item.product.price,
-                total_price = item.total_price
+        if not isinstance(shipping_address, dict):
+            return Response(
+                {"error": "Shipping address is required."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        
+        required_address_fields = ("phone", "address", "city", "state", "zipCode")
+        if any(not shipping_address.get(field) for field in required_address_fields):
+            return Response(
+                {"error": "Complete all shipping address fields."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        # clear the cart items
+        payment_method = request.data.get("payment_method")
+        if payment_method not in {
+            choice[0] for choice in Order.PAYMENT_METHOD_CHOICES
+        }:
+            return Response(
+                {"error": "Choose a valid payment method."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cart, _ = Cart.objects.get_or_create(user=request.user)
+        cart_items = list(
+            cart.items.select_related("product").select_for_update()
+        )
+        if not cart_items:
+            return Response(
+                {"error": "Cart is empty."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        for item in cart_items:
+            if item.product.stock < item.quantity:
+                return Response(
+                    {
+                        "details": (
+                            f"Only {item.product.stock} is left for "
+                            f"{item.product.name}."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        order = Order.objects.create(
+            user=request.user,
+            subtotal=cart.subtotal,
+            tax_amount=cart.tax_amount,
+            grand_total=cart.grand_total,
+            status="CONFIRMED",
+            payment_method=payment_method,
+            payment_status="PAID" if payment_method == "DEMO_CARD" else "PENDING",
+            address=shipping_address["address"],
+            phone=shipping_address["phone"],
+            city=shipping_address["city"],
+            state=shipping_address["state"],
+            zip_code=shipping_address["zipCode"],
+        )
+
+        for item in cart_items:
+            item.product.stock -= item.quantity
+            item.product.save(update_fields=["stock", "updated_at"])
+            OrderItem.objects.create(
+                order=order,
+                product=item.product,
+                quantity=item.quantity,
+                size=item.size,
+                color=item.color,
+                price=item.product.price,
+                total_price=item.total_price,
+            )
+
         cart.items.all().delete()
-        cart.save()
 
-        # send the notification email
-        send_order_notification(order)
-        # send the response to frontend
+        transaction.on_commit(lambda: send_order_notification_safely(order))
         serializer = OrderSerializer(order)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
     

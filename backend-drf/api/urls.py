@@ -13,6 +13,7 @@ urlpatterns = [
     path('token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('profile/', UserViews.ProfileView.as_view()),
+    path('profile/change-password/', UserViews.ChangePasswordView.as_view()),
 
     # Products APIs
     # product list

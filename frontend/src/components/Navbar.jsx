@@ -1,5 +1,5 @@
 import { LogOut, User } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
@@ -7,32 +7,37 @@ import { useAxios } from "../hooks/useAxios";
 
 const Header = () => {
   const [profile, setProfile] = useState(null);
-  const { state } = useCart();
+  const { state, dispatch } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
   const { auth, setAuth } = useAuth();
   const accessToken = auth?.accessToken;
   const { api } = useAxios();
-  const { dispatch } = useCart();
 
   const isActive = (path) => location.pathname === path;
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const response = await api.get("/profile/");
-        setProfile(response?.data);
-      } catch (error) {
-        console.error("Failed to fetch profile:", error);
-      }
-    };
-
-    if (accessToken) {
-      fetchProfile();
-    } else {
+  const fetchProfile = useCallback(async () => {
+    if (!accessToken) {
       setProfile(null);
+      return;
+    }
+
+    try {
+      const response = await api.get("/profile/");
+      setProfile(response?.data);
+    } catch (error) {
+      console.error("Failed to fetch profile:", error);
     }
   }, [accessToken, api]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    window.addEventListener("profile-updated", fetchProfile);
+    return () => window.removeEventListener("profile-updated", fetchProfile);
+  }, [fetchProfile]);
 
   const handleLogout = () => {
     localStorage.removeItem("accessToken");

@@ -133,6 +133,12 @@ const Orders = () => {
                         <div className="text-muted small">
                           <small className="d-block">Tax</small>
                           <span>${order.tax_amount}</span>
+                          <small className="d-block mt-1">
+                            {order.payment_method === "DEMO_CARD"
+                              ? "Demo card"
+                              : "Cash on delivery"}{" "}
+                            · {order.payment_status}
+                          </small>
                         </div>
                       </div>
                     </div>
