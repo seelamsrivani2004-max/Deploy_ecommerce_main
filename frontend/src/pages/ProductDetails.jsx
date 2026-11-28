@@ -299,6 +299,11 @@ const ProductDetail = () => {
 
             <div className="col-lg-6">
               <h1 className="display-6 fw-bold mb-3">{product?.name}</h1>
+              {product?.brand && (
+                <p className="text-muted text-uppercase small mb-2">
+                  {product.brand}
+                </p>
+              )}
 
               <div className="mb-3">
                 <span className="h2 text-primary fw-bold">

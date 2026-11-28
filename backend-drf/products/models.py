@@ -38,6 +38,7 @@ CATEGORY_CHOICES = (
     ("kitchen", "Kitchen"),
     ("gadgets", "Gadgets"),
     ("electronics", "Electronics"),
+    ("other", "Other"),
 )
 
 AUDIENCE_CHOICES = (
@@ -75,13 +76,26 @@ class Product(models.Model):
     subcategory = models.CharField(max_length=80, blank=True, default="")
     sizes = models.JSONField(default=list, blank=True)
     colors = models.JSONField(default=list, blank=True)
-    price = models.DecimalField(max_digits=6, decimal_places=2) # 200.00
+    price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField()
     tax_percent = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
     is_active = models.BooleanField(default=True)
+    brand = models.CharField(max_length=120, blank=True, default="")
+    external_source = models.CharField(max_length=32, blank=True, default="")
+    external_id = models.PositiveIntegerField(blank=True, null=True)
+    external_category = models.CharField(max_length=40, blank=True, default="")
+    external_images = models.JSONField(default=list, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("external_source", "external_id"),
+                name="unique_external_product_identity",
+            ),
+        ]
 
     def __str__(self):
         return self.name

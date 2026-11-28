@@ -69,6 +69,10 @@ class ProductAdmin(admin.ModelAdmin):
         "category",
         "audience",
         "subcategory",
+        "brand",
+        "external_source",
+        "external_id",
+        "external_category",
         "sizes",
         "colors",
         "price",
@@ -81,6 +85,8 @@ class ProductAdmin(admin.ModelAdmin):
         "category",
         "audience",
         "subcategory",
+        "external_source",
+        "external_id",
         "price",
         "stock",
         "tax_percent",
@@ -88,3 +94,4 @@ class ProductAdmin(admin.ModelAdmin):
     )
     list_filter = ("category", "audience", "is_active")
     search_fields = ("name", "description", "subcategory")
+    readonly_fields = ("external_source", "external_id", "external_category")

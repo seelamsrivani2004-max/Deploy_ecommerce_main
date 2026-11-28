@@ -10,15 +10,18 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
     def get_images(self, product):
-        image_urls = []
+        local_image_urls = []
         if product.image:
-            image_urls.append(product.image.url)
-        image_urls.extend(
+            local_image_urls.append(product.image.url)
+        local_image_urls.extend(
             gallery_image.image.url
             for gallery_image in product.gallery_images.all()
             if gallery_image.image
         )
         request = self.context.get("request")
         if request:
-            return [request.build_absolute_uri(image_url) for image_url in image_urls]
-        return image_urls
+            local_image_urls = [
+                request.build_absolute_uri(image_url)
+                for image_url in local_image_urls
+            ]
+        return local_image_urls + product.external_images

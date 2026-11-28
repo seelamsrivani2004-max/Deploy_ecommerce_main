@@ -1,14 +1,20 @@
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from PIL import Image
 
 from .admin import ProductAdminForm
-from .models import Product, ProductImage
+from .integrations.dummyjson import DUMMYJSON_CATEGORY_MAP
+from .models import CATEGORY_CHOICES, Product, ProductImage
 from .serializers import ProductSerializer
+from .taxonomy import get_subcategory_choices
 
 
 class ProductImageResizeTests(TestCase):
@@ -167,3 +173,100 @@ class ProductImageResizeTests(TestCase):
         self.assertEqual(serialized_product["category"], "fashion")
         self.assertEqual(serialized_product["audience"], "women")
         self.assertEqual(serialized_product["subcategory"], "jeans")
+
+    @patch("products.management.commands.sync_dummyjson_products.fetch_all_products")
+    def test_dummyjson_sync_upserts_products_and_exposes_remote_images(
+        self,
+        fetch_products,
+    ):
+        fetch_products.return_value = [
+            {
+                "id": 501,
+                "title": "Laptop Test Product",
+                "description": "Imported from DummyJSON.",
+                "brand": "Sample brand",
+                "price": 36999.99,
+                "stock": 7,
+                "category": "laptops",
+                "images": [
+                    "https://cdn.dummyjson.com/product-images/laptops/sample.webp"
+                ],
+            }
+        ]
+
+        call_command("sync_dummyjson_products")
+        product = Product.objects.get(
+            external_source="dummyjson",
+            external_id=501,
+        )
+        self.assertEqual(product.category, "electronics")
+        self.assertEqual(product.subcategory, "Laptops")
+        self.assertEqual(product.price, Decimal("36999.99"))
+        self.assertEqual(
+            ProductSerializer(product).data["images"],
+            ["https://cdn.dummyjson.com/product-images/laptops/sample.webp"],
+        )
+
+        fetch_products.return_value[0]["price"] = 149.99
+        call_command("sync_dummyjson_products")
+        self.assertEqual(
+            Product.objects.filter(
+                external_source="dummyjson",
+                external_id=501,
+            ).count(),
+            1,
+        )
+        product.refresh_from_db()
+        self.assertEqual(product.price, Decimal("149.99"))
+
+    def test_dummyjson_category_map_covers_the_current_api_categories(self):
+        expected_categories = {
+            "beauty",
+            "fragrances",
+            "furniture",
+            "groceries",
+            "home-decoration",
+            "kitchen-accessories",
+            "laptops",
+            "mens-shirts",
+            "mens-shoes",
+            "mens-watches",
+            "mobile-accessories",
+            "motorcycle",
+            "skin-care",
+            "smartphones",
+            "sports-accessories",
+            "sunglasses",
+            "tablets",
+            "tops",
+            "vehicle",
+            "womens-bags",
+            "womens-dresses",
+            "womens-jewellery",
+            "womens-shoes",
+            "womens-watches",
+        }
+        self.assertEqual(set(DUMMYJSON_CATEGORY_MAP), expected_categories)
+        store_categories = dict(CATEGORY_CHOICES)
+        for category, audience, subcategory in DUMMYJSON_CATEGORY_MAP.values():
+            with self.subTest(category=category, subcategory=subcategory):
+                self.assertIn(category, store_categories)
+                self.assertIn(
+                    (subcategory, subcategory),
+                    get_subcategory_choices(category, audience),
+                )
+
+    def test_dummyjson_sync_rejects_non_dummyjson_image_hosts(self):
+        from products.management.commands.sync_dummyjson_products import Command
+
+        with self.assertRaises(CommandError):
+            Command().prepare_product(
+                {
+                    "id": 502,
+                    "title": "Untrusted image",
+                    "price": 10,
+                    "stock": 1,
+                    "category": "laptops",
+                    "images": ["https://example.com/image.jpg"],
+                }
+            )

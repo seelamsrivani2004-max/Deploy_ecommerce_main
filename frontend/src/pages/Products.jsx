@@ -145,6 +145,11 @@ const Products = ({ filters = {} }) => {
                 </div>
 
                 <div className="p-3 d-flex flex-column flex-grow-1">
+                  {product.brand && (
+                    <p className="text-muted text-uppercase small mb-1">
+                      {product.brand}
+                    </p>
+                  )}
                   <h5 className="fw-bold mb-2 text-truncate" title={product.name}>
                     {product.name}
                   </h5>
