@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e1eee9"/><stop offset="1" stop-color="#c8ded7"/></linearGradient><linearGradient id="camera" x2="1" y2="1"><stop stop-color="#687887"/><stop offset="1" stop-color="#344552"/></linearGradient><linearGradient id="lens" x2="1" y2="1"><stop stop-color="#5fb6c4"/><stop offset=".5" stop-color="#273b64"/><stop offset="1" stop-color="#111b31"/></linearGradient></defs>
+  <rect width="800" height="600" rx="32" fill="url(#bg)"/><circle cx="400" cy="280" r="205" fill="#fff" opacity=".38"/><ellipse cx="400" cy="492" rx="220" ry="24" fill="#3d6056" opacity=".17"/>
+  <path d="M190 252h117l39-54h119l38 54h107q32 0 32 32v151q0 31-32 31H190q-32 0-32-31V284q0-32 32-32z" fill="url(#camera)" stroke="#293946" stroke-width="10"/>
+  <circle cx="414" cy="345" r="91" fill="#182739" stroke="#a7bec0" stroke-width="12"/><circle cx="414" cy="345" r="65" fill="url(#lens)" stroke="#5d7c8e" stroke-width="9"/><circle cx="414" cy="345" r="25" fill="#7ed2dc" opacity=".65"/>
+  <rect x="220" y="220" width="78" height="24" rx="8" fill="#8496a0"/><circle cx="564" cy="286" r="10" fill="#ffbd72"/><path d="M241 407h49" stroke="#b7c8c9" stroke-width="8" stroke-linecap="round"/>
+</svg>

@@ -129,12 +129,12 @@ const Products = ({ filters = {} }) => {
           </p>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-start gap-4">
+        <div className="product-grid">
           {visibleProducts.length > 0 ? (
             visibleProducts.map((product) => (
               <div
                 key={product.id}
-                className="product-card bg-white shadow-sm mb-4"
+                className="product-card bg-white shadow-sm"
               >
                 <div className="product-image-wrapper overflow-hidden">
                   <img
@@ -148,7 +148,7 @@ const Products = ({ filters = {} }) => {
                   <h5 className="fw-bold mb-2 text-truncate" title={product.name}>
                     {product.name}
                   </h5>
-                  <p className="text-muted flex-grow-1 mb-3">
+                  <p className="product-description text-muted flex-grow-1 mb-3">
                     {product.description
                       ? `${product.description.substring(0, 80)}${
                           product.description.length > 80 ? "..." : ""

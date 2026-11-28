@@ -1,5 +1,7 @@
 from io import BytesIO
+from pathlib import Path
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from PIL import Image
@@ -10,6 +12,33 @@ from .serializers import ProductSerializer
 
 
 class ProductImageResizeTests(TestCase):
+    def test_demo_catalog_has_products_and_local_images_for_every_category(self):
+        categories = (
+            "fashion",
+            "jewellery",
+            "home-decor",
+            "kitchen",
+            "gadgets",
+            "electronics",
+        )
+
+        for category in categories:
+            with self.subTest(category=category):
+                self.assertGreaterEqual(
+                    Product.objects.filter(category=category).count(),
+                    3,
+                )
+
+        demo_products = Product.objects.filter(
+            image__startswith="products/ai-catalog/"
+        )
+        self.assertEqual(demo_products.count(), 18)
+        for product in demo_products:
+            self.assertTrue(
+                (Path(settings.MEDIA_ROOT) / product.image.name).is_file(),
+                product.image.name,
+            )
+
     def upload_image(self, name, size):
         image_buffer = BytesIO()
         Image.new("RGB", size, color="red").save(image_buffer, format="JPEG")

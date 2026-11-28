@@ -37,10 +37,34 @@ body {
 }
 
 .product-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
   transition: all 0.3s ease;
   border: none;
   box-shadow: 0 2px 8px rgba(0,0,0,0.08);
   height: 100%;
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 1.5rem;
+}
+
+.product-grid > .col-12 {
+  grid-column: 1 / -1;
+}
+
+.product-image-wrapper {
+  display: grid;
+  flex: 0 0 auto;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  background: #f8f9fa;
 }
 
 .product-card:hover {
@@ -49,9 +73,16 @@ body {
 }
 
 .product-image {
-  height: 200px;
+  height: 100%;
   object-fit: contain;
   width: 100%;
+}
+
+.product-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .navbar-brand {

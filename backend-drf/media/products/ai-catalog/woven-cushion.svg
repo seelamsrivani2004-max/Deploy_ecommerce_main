@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e8e4d8"/><stop offset="1" stop-color="#d1d6c6"/></linearGradient><linearGradient id="fabric" x2="1" y2="1"><stop stop-color="#d58a70"/><stop offset="1" stop-color="#ac5f53"/></linearGradient><pattern id="weave" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 9h18M9 0v18" stroke="#f2c5a7" stroke-width="2" opacity=".35"/></pattern></defs>
+  <rect width="800" height="600" rx="32" fill="url(#bg)"/><circle cx="400" cy="285" r="205" fill="#fff" opacity=".35"/><ellipse cx="400" cy="493" rx="205" ry="28" fill="#5b6550" opacity=".15"/>
+  <path d="M250 213q150-45 300 0l-18 252q-132 57-264 0z" fill="url(#fabric)" stroke="#884e47" stroke-width="10"/>
+  <path d="M250 213q150-45 300 0l-18 252q-132 57-264 0z" fill="url(#weave)"/>
+  <path d="M283 249q117-32 234 0l-15 183q-102 39-204 0z" fill="none" stroke="#f1c3a6" stroke-width="7" opacity=".7"/>
+  <circle cx="400" cy="339" r="48" fill="#e1ab79" opacity=".8"/><path d="M400 291v96m-48-48h96m-82-34 68 68m0-68-68 68" stroke="#fff1d8" stroke-width="6" opacity=".7"/>
+</svg>

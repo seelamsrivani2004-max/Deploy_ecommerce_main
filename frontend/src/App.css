@@ -1,6 +1,4 @@
 .product-card {
-  
-  width: 23%; /* 4 cards per row with some gap */
   border-radius: 16px;
   overflow: hidden;
   transition: transform 0.3s, box-shadow 0.3s;
@@ -12,10 +10,6 @@
 }
 
 /* Image zoom on hover */
-.product-image-wrapper {
-  height: 200px;
-}
-
 .product-image {
   height: 100%;
   object-fit: contain;
@@ -25,21 +19,6 @@
 .product-card:hover .product-image {
   transform: scale(1.05);
 }
-
-/* Responsive adjustments */
-@media (max-width: 1200px) {
-  .product-card {
-    width: 48%; /* 2 per row */
-  }
-}
-
-@media (max-width: 768px) {
-  .product-card {
-    width: 100%; /* 1 per row */
-  }
-}
-
-
 
 .auth-container {
   min-height: 100vh;
