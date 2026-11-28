@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { mergeGuestCart } from "../api/cart";
+import { useCart } from "../context/CartContext";
+import useAuth from "../hooks/useAuth";
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -15,6 +18,9 @@ const Register = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const { setAuth } = useAuth();
+  const { dispatch } = useCart();
 
   /* ===============================
      HANDLE INPUT CHANGE
@@ -66,16 +72,44 @@ const Register = () => {
         password: formData.password,
       };
 
-      const response = await api.post("/register/", payload); // Register a new user
+      await api.post("/register/", payload);
 
-      if (response.status === 201) {
-        setSuccess("Account created successfully.");
-        setTimeout(() => navigate("/login"), 2000);
+      try {
+        const tokenResponse = await api.post("/token/", {
+          email: formData.email,
+          password: formData.password,
+        });
+        const accessToken = tokenResponse.data.access;
+        const refreshToken = tokenResponse.data.refresh;
+        const cart = await mergeGuestCart(api, accessToken);
+
+        localStorage.setItem("accessToken", accessToken);
+        localStorage.setItem("refreshToken", refreshToken);
+        setAuth({ accessToken, refreshToken });
+        dispatch({
+          type: "SET_CART",
+          payload: {
+            items: cart.items,
+            subtotal: cart.subtotal || 0,
+            total: cart.grand_total || 0,
+            itemCount: cart.items?.length || 0,
+          },
+        });
+
+        const requestedPath = new URLSearchParams(location.search).get("next");
+        const destination =
+          requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+            ? requestedPath
+            : "/";
+        navigate(destination);
+      } catch (signInError) {
+        console.error("Automatic sign-in after registration failed:", signInError);
+        setSuccess(
+          "Your account was created, but automatic sign-in failed. Please sign in to continue. Your cart remains saved on this device."
+        );
       }
     } catch (err) {
-      console.log(err);
       if (err?.response?.data) {
-        console.log(err);
         const apiError = err.response.data;
 
         // Handle DRF field errors nicely

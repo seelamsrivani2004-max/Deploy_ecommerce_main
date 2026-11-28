@@ -13,8 +13,8 @@ export const Home = () => {
   const { api } = useAxios();
 
   const fetchCartData = useCallback(async () => {
-    dispatch({ type: "START_LOADING" });
     if (!accessToken) return;
+    dispatch({ type: "START_LOADING" });
     try {
       const response = await api.get("/cart/");
       dispatch({

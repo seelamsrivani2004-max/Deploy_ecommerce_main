@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { mergeGuestCart } from "../api/cart";
+import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 
 const Login = () => {
@@ -11,7 +13,9 @@ const Login = () => {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { setAuth } = useAuth();
+  const { dispatch } = useCart();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -32,34 +36,42 @@ const Login = () => {
 
     setIsLoading(true);
     try {
-      const response = await api.post("/token/", { // User login (get access token)
+      const response = await api.post("/token/", {
         email: formData.email,
         password: formData.password,
       });
-
-      console.log(response);
 
       const accessToken = response?.data?.access;
       const refreshToken = response?.data?.refresh;
 
       if (accessToken) {
-        //  Store in Local Storage
+        const cart = await mergeGuestCart(api, accessToken);
         localStorage.setItem("accessToken", accessToken);
         localStorage.setItem("refreshToken", refreshToken);
-
-        setAuth({
-          accessToken: accessToken,
-          refreshToken: refreshToken,
+        setAuth({ accessToken, refreshToken });
+        dispatch({
+          type: "SET_CART",
+          payload: {
+            items: cart.items,
+            subtotal: cart.subtotal || 0,
+            total: cart.grand_total || 0,
+            itemCount: cart.items?.length || 0,
+          },
         });
 
-        navigate("/");
+        const requestedPath = new URLSearchParams(location.search).get("next");
+        const destination =
+          requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+            ? requestedPath
+            : "/";
+        navigate(destination);
       }
     } catch (err) {
-      console.log(err);
       const message =
+        err.response?.data?.error ||
         err.response?.data?.detail ||
         err.response?.data?.message ||
-        "Invalid credentials";
+        "Sign in failed. Check your credentials and try again.";
       setError(message);
     } finally {
       setIsLoading(false);
@@ -90,7 +102,7 @@ const Login = () => {
                       Email
                     </label>
                     <input
-                      type="text"
+                      type="email"
                       className="form-control"
                       id="email"
                       name="email"

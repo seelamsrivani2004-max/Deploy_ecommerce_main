@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
+import { GUEST_CART_KEY } from "../api/cart";
 
 const Checkout = () => {
   const { state: cartState, dispatch } = useCart();
@@ -58,6 +59,41 @@ const Checkout = () => {
     );
   }
 
+  if (!accessToken) {
+    return (
+      <div className="container py-5" style={{ minHeight: "70vh" }}>
+        <div className="row justify-content-center">
+          <div className="col-md-8 col-lg-6">
+            <div className="card border-0 shadow-sm text-center p-4">
+              <div className="card-body">
+                <i className="bi bi-person-lock display-4 text-primary mb-3"></i>
+                <h2 className="fw-bold">Sign in to checkout</h2>
+                <p className="text-muted">
+                  Your cart is saved. Sign in or create an account to continue
+                  with checkout.
+                </p>
+                <div className="d-flex flex-column flex-sm-row justify-content-center gap-2">
+                  <Link
+                    className="btn btn-primary"
+                    to="/signup?next=/checkout"
+                  >
+                    Create account
+                  </Link>
+                  <Link
+                    className="btn btn-outline-primary"
+                    to="/login?next=/checkout"
+                  >
+                    Sign in
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const validateShippingForm = () => {
     const newErrors = {};
 
@@ -99,6 +135,7 @@ const Checkout = () => {
             itemCount: 0,
           },
         });
+        localStorage.removeItem(GUEST_CART_KEY);
       }
     } catch (error) {
       console.error("Order error:", error);

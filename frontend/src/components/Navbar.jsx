@@ -108,38 +108,28 @@ const Header = () => {
                 </Link>
               </li>
             ) : (
-              <li className="nav-item dropdown ms-3">
-                <a
-                  className="nav-link dropdown-toggle"
-                  href="#"
-                  role="button"
-                  data-bs-toggle="dropdown"
-                >
-                  <User size={18} className="me-1" />
-                  {profile?.username}
-                </a>
-                <ul className="dropdown-menu">
-                  <li>
-                    <Link className="dropdown-item" to="/dashboard">
-                      Dashboard
-                    </Link>
-                  </li>
-                  {/* <li>
-                    <Link className="dropdown-item" to="/profile">
-                      Profile Settings
-                    </Link>
-                  </li> */}
-                  <li>
-                    <hr className="dropdown-divider" />
-                  </li>
-                  <li>
-                    <button className="dropdown-item" onClick={handleLogout}>
-                      <LogOut size={16} className="me-2" />
-                      Logout
-                    </button>
-                  </li>
-                </ul>
-              </li>
+              <>
+                <li className="nav-item ms-lg-3">
+                  <span className="nav-link">
+                    <User size={18} className="me-1" />
+                    {profile?.username}
+                  </span>
+                </li>
+                <li className="nav-item ms-lg-2">
+                  <Link className="btn btn-outline-primary btn-sm" to="/dashboard">
+                    Dashboard
+                  </Link>
+                </li>
+                <li className="nav-item ms-lg-2">
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={15} className="me-1" />
+                    Logout
+                  </button>
+                </li>
+              </>
             )}
           </ul>
         </div>

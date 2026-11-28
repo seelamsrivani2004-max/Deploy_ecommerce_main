@@ -2,14 +2,18 @@ import { useCallback, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import QuantitySelector from "../components/QuantitySelector";
 import { useCart } from "../context/CartContext";
+import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
 
 const Cart = () => {
   const { state, dispatch } = useCart();
   const navigate = useNavigate();
   const { api } = useAxios();
+  const { auth } = useAuth();
+  const accessToken = auth?.accessToken;
 
   const fetchCartData = useCallback(async () => {
+    if (!accessToken) return;
     dispatch({ type: "START_LOADING" });
     try {
       const response = await api.get("/cart/");
@@ -27,7 +31,7 @@ const Cart = () => {
       console.error("Fetch error", err);
       dispatch({ type: "STOP_LOADING" });
     }
-  }, [api, dispatch]);
+  }, [accessToken, api, dispatch]);
 
   useEffect(() => {
     fetchCartData();
@@ -36,6 +40,14 @@ const Cart = () => {
   const handleQuantityChange = async (itemId, currentQty, newQty) => {
     const change = newQty - currentQty;
     if (change === 0) return;
+
+    if (!accessToken) {
+      dispatch({
+        type: "UPDATE_GUEST_ITEM",
+        payload: { itemId, quantity: newQty },
+      });
+      return;
+    }
 
     try {
       await api.patch(`/cart/items/${itemId}/`, { change });
@@ -48,6 +60,14 @@ const Cart = () => {
 
   const handleRemoveItem = async (itemId, itemName) => {
     if (window.confirm(`Remove ${itemName} from cart?`)) {
+      if (!accessToken) {
+        dispatch({
+          type: "UPDATE_GUEST_ITEM",
+          payload: { itemId, quantity: 0 },
+        });
+        return;
+      }
+
       try {
         await api.delete(`/cart/items/${itemId}/`);
         fetchCartData();

@@ -1,4 +1,5 @@
 from django.shortcuts import render, get_object_or_404
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from .models import Cart, CartItem
@@ -6,6 +7,16 @@ from rest_framework.response import Response
 from .serializers import CartSerializer, CartItemSerializer
 from products.models import Product
 from rest_framework import status
+
+
+def validate_product_options(product, size, color):
+    for option_name, selected_option in (("sizes", size), ("colors", color)):
+        available_options = getattr(product, option_name)
+        if available_options and selected_option not in available_options:
+            return f"Select a valid {option_name[:-1]} for {product.name}."
+        if not available_options and selected_option:
+            return f"{product.name} does not have {option_name} options."
+    return None
 
 
 
@@ -39,18 +50,12 @@ class AddToCartView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        for option_name, selected_option in (("sizes", size), ("colors", color)):
-            available_options = getattr(product, option_name)
-            if available_options and selected_option not in available_options:
-                return Response(
-                    {"error": f"Select a valid {option_name[:-1]} for this product."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            if not available_options and selected_option:
-                return Response(
-                    {"error": f"This product does not have {option_name} options."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+        option_error = validate_product_options(product, size, color)
+        if option_error:
+            return Response(
+                {"error": option_error},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         
         # get or create the cart
         cart, _ = Cart.objects.get_or_create(user=request.user)
@@ -71,6 +76,83 @@ class AddToCartView(APIView):
         serializer = CartSerializer(cart)
         return Response(serializer.data, status=status.HTTP_200_OK)
     
+
+class MergeGuestCartView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        guest_items = request.data.get("items")
+        if not isinstance(guest_items, list):
+            return Response(
+                {"error": "items must be a list."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        validated_items = []
+        for guest_item in guest_items:
+            if not isinstance(guest_item, dict):
+                return Response(
+                    {"error": "Each cart item must be an object."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            product_id = guest_item.get("product_id")
+            quantity = guest_item.get("quantity")
+            size = guest_item.get("size") or ""
+            color = guest_item.get("color") or ""
+
+            if (
+                not isinstance(product_id, int)
+                or isinstance(product_id, bool)
+                or product_id < 1
+                or not isinstance(quantity, int)
+                or isinstance(quantity, bool)
+                or quantity < 1
+                or not isinstance(size, str)
+                or not isinstance(color, str)
+            ):
+                return Response(
+                    {"error": "Cart quantity, size, or color is invalid."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            product = Product.objects.filter(
+                id=product_id,
+                is_active=True,
+            ).first()
+            if not product:
+                return Response(
+                    {"error": "A product in the cart is no longer available."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            option_error = validate_product_options(product, size, color)
+            if option_error:
+                return Response(
+                    {"error": option_error},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            validated_items.append((product, quantity, size, color))
+
+        cart, _ = Cart.objects.get_or_create(user=request.user)
+        for product, quantity, size, color in validated_items:
+            item, created = CartItem.objects.get_or_create(
+                cart=cart,
+                product=product,
+                size=size,
+                color=color,
+            )
+            if not created:
+                item.quantity += quantity
+                item.save(update_fields=["quantity"])
+            elif quantity != item.quantity:
+                item.quantity = quantity
+                item.save(update_fields=["quantity"])
+
+        return Response(CartSerializer(cart).data, status=status.HTTP_200_OK)
+
 
 class ManageCartItemView(APIView):
     permission_classes = [IsAuthenticated]

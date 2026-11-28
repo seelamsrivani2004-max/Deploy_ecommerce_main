@@ -27,6 +27,9 @@ urlpatterns = [
     # Add to Cart
     path('cart/add/', CartViews.AddToCartView.as_view()),
 
+    # Merge a visitor cart after authentication
+    path('cart/merge/', CartViews.MergeGuestCartView.as_view()),
+
     # Manage Cart
     path('cart/items/<int:item_id>/', CartViews.ManageCartItemView.as_view()),
 

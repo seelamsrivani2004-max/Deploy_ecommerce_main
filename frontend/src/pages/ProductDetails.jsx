@@ -97,10 +97,21 @@ const ProductDetail = () => {
   }, [axiosapi, dispatch]);
 
   useEffect(() => {
-    fetchCartData();
-  }, [fetchCartData]);
+    if (accessToken) fetchCartData();
+  }, [accessToken, fetchCartData]);
 
   const handleUpdateQuantity = async (itemId, change) => {
+    if (!accessToken) {
+      const item = state.items.find((cartItem) => cartItem.id === itemId);
+      if (item) {
+        dispatch({
+          type: "UPDATE_GUEST_ITEM",
+          payload: { itemId, quantity: item.quantity + change },
+        });
+      }
+      return;
+    }
+
     try {
       await axiosapi.patch(`/cart/items/${itemId}/`, { change });
       fetchCartData();
@@ -110,7 +121,6 @@ const ProductDetail = () => {
   };
 
   const handleAddToCart = async () => {
-    if (!accessToken) return navigate("/login");
     if (product.sizes?.length && !selectedSize) {
       setCartError("Please select a size.");
       return;
@@ -119,6 +129,28 @@ const ProductDetail = () => {
       setCartError("Please select a color.");
       return;
     }
+
+    if (!accessToken) {
+      dispatch({
+        type: "ADD_GUEST_ITEM",
+        payload: {
+          item: {
+            id: `guest:${product.id}:${selectedSize}:${selectedColor}`,
+            product: product.id,
+            product_name: product.name,
+            price: product.price,
+            tax_percent: product.tax_percent || 0,
+            stock: product.stock,
+            quantity: 1,
+            size: selectedSize,
+            color: selectedColor,
+          },
+        },
+      });
+      setCartError("");
+      return;
+    }
+
     try {
       const response = await axiosapi.post("/cart/add/", {
         product_id: product.id,
