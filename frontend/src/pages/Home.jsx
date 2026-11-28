@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useCart } from "../context/CartContext";
+import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
 import Hero from "./Hero";
 import Products from "./Products";
@@ -11,7 +12,7 @@ export const Home = () => {
 
   const { api } = useAxios();
 
-  const fetchCartData = async () => {
+  const fetchCartData = useCallback(async () => {
     dispatch({ type: "START_LOADING" });
     if (!accessToken) return;
     try {
@@ -29,11 +30,11 @@ export const Home = () => {
       console.error("Fetch error", err);
       dispatch({ type: "STOP_LOADING" });
     }
-  };
+  }, [accessToken, api, dispatch]);
 
   useEffect(() => {
     fetchCartData();
-  }, []);
+  }, [fetchCartData]);
   return (
     <>
       <Hero />
