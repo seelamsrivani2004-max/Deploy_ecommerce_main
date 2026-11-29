@@ -35,15 +35,29 @@ class PlaceOrderView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        required_address_fields = ("phone", "address", "city", "state", "zipCode")
-        if any(not shipping_address.get(field) for field in required_address_fields):
-            return Response(
-                {"error": "Complete all shipping address fields."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        address_field_limits = {
+            "phone": 15,
+            "address": 200,
+            "city": 20,
+            "state": 20,
+            "zipCode": 10,
+        }
+        normalized_address = {}
+        for field, max_length in address_field_limits.items():
+            value = shipping_address.get(field)
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+                or len(value) > max_length
+            ):
+                return Response(
+                    {"error": "Complete all shipping address fields."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            normalized_address[field] = value.strip()
 
         payment_method = request.data.get("payment_method")
-        if payment_method not in {
+        if not isinstance(payment_method, str) or payment_method not in {
             choice[0] for choice in Order.PAYMENT_METHOD_CHOICES
         }:
             return Response(
@@ -62,6 +76,11 @@ class PlaceOrderView(APIView):
             )
 
         for item in cart_items:
+            if not item.product.is_active:
+                return Response(
+                    {"details": f"{item.product.name} is no longer available."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             if item.product.stock < item.quantity:
                 details = (
                     f"{item.product.name} is out of stock."
@@ -84,11 +103,11 @@ class PlaceOrderView(APIView):
             status="CONFIRMED",
             payment_method=payment_method,
             payment_status="PAID" if payment_method == "DEMO_CARD" else "PENDING",
-            address=shipping_address["address"],
-            phone=shipping_address["phone"],
-            city=shipping_address["city"],
-            state=shipping_address["state"],
-            zip_code=shipping_address["zipCode"],
+            address=normalized_address["address"],
+            phone=normalized_address["phone"],
+            city=normalized_address["city"],
+            state=normalized_address["state"],
+            zip_code=normalized_address["zipCode"],
         )
 
         for item in cart_items:

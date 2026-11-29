@@ -22,8 +22,14 @@ def products_with_ratings():
 
 
 class ProductListView(generics.ListAPIView):
-    queryset = products_with_ratings()
     serializer_class = ProductSerializer
+
+    def get_queryset(self):
+        queryset = products_with_ratings()
+        category = self.request.query_params.get("category")
+        if category is not None:
+            queryset = queryset.filter(category=category)
+        return queryset
 
 
 class ProductDetailView(generics.RetrieveAPIView):

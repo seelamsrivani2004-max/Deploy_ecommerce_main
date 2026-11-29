@@ -6,13 +6,109 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
+import { api as publicApi } from "../api";
 import { useCart } from "../context/CartContext";
+import {
+  normalizeCategoryValue,
+  productCategories,
+} from "../data/categories";
 import useAuth from "../hooks/useAuth";
 import { useAxios } from "../hooks/useAxios";
+
+const getSearchSuggestions = (query, products) => {
+  const normalizedQuery = normalizeCategoryValue(query);
+  if (!normalizedQuery) return [];
+
+  const categorySuggestions = productCategories.flatMap((category) => {
+    const suggestions = [];
+    if (
+      [category.label, category.id].some((value) =>
+        normalizeCategoryValue(value).includes(normalizedQuery)
+      )
+    ) {
+      suggestions.push({
+        type: "category",
+        label: category.label,
+        to: `/category/${category.id}`,
+      });
+    }
+
+    category.audiences?.forEach((audience) => {
+      if (
+        normalizeCategoryValue(audience.label).includes(normalizedQuery)
+      ) {
+        suggestions.push({
+          type: "category",
+          label: `${audience.label}'s ${category.label}`,
+          to: `/category/${category.id}/${audience.id}`,
+        });
+      }
+
+      audience.subcategories.forEach(([id, label]) => {
+        if (normalizeCategoryValue(label).includes(normalizedQuery)) {
+          suggestions.push({
+            type: "category",
+            label: `${label} - ${audience.label}'s ${category.label}`,
+            to: `/category/${category.id}/${audience.id}/${id}`,
+          });
+        }
+      });
+    });
+
+    category.subcategories?.forEach(([id, label]) => {
+      if (normalizeCategoryValue(label).includes(normalizedQuery)) {
+        suggestions.push({
+          type: "category",
+          label: `${label} - ${category.label}`,
+          to: `/category/${category.id}/${id}`,
+        });
+      }
+    });
+
+    return suggestions;
+  });
+
+  const productSuggestions = products
+    .filter((product) =>
+      [product.name, product.brand, product.description]
+        .filter(Boolean)
+        .some((value) =>
+          normalizeCategoryValue(value).includes(normalizedQuery)
+        )
+    )
+    .sort((left, right) => {
+      const leftStartsWithQuery = normalizeCategoryValue(left.name).startsWith(
+        normalizedQuery
+      );
+      const rightStartsWithQuery = normalizeCategoryValue(right.name).startsWith(
+        normalizedQuery
+      );
+      return Number(rightStartsWithQuery) - Number(leftStartsWithQuery);
+    })
+    .slice(0, 4)
+    .map((product) => ({
+      type: "product",
+      label: product.name,
+      to: `/product/${product.id}`,
+    }));
+
+  return [
+    ...categorySuggestions.slice(0, 3),
+    ...productSuggestions,
+    {
+      type: "search",
+      label: `Search for "${query.trim()}"`,
+      to: `/?search=${encodeURIComponent(query.trim())}#products`,
+    },
+  ];
+};
 
 const Header = () => {
   const [profile, setProfile] = useState(null);
   const [searchText, setSearchText] = useState("");
+  const [catalogProducts, setCatalogProducts] = useState([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const { state, dispatch } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
@@ -21,12 +117,36 @@ const Header = () => {
   const { auth, setAuth } = useAuth();
   const accessToken = auth?.accessToken;
   const { api } = useAxios();
+  const suggestions = getSearchSuggestions(searchText, catalogProducts);
 
   const isActive = (path) => location.pathname === path;
 
   useEffect(() => {
     setSearchText(searchValue);
   }, [searchValue]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchCatalogProducts = async () => {
+      try {
+        const response = await publicApi.get("/products/");
+        const products = Array.isArray(response.data)
+          ? response.data
+          : response.data?.results;
+        if (!Array.isArray(products)) {
+          throw new Error("Unexpected product response from the API.");
+        }
+        if (active) setCatalogProducts(products);
+      } catch (error) {
+        console.error("Could not load products for search suggestions:", error);
+      }
+    };
+
+    fetchCatalogProducts();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchProfile = useCallback(async () => {
     if (!accessToken) {
@@ -73,11 +193,52 @@ const Header = () => {
   const handleSearch = (event) => {
     event.preventDefault();
     const query = searchText.trim();
-    navigate(
-      query
-        ? `/?search=${encodeURIComponent(query)}#products`
-        : "/#products"
+    if (!query) {
+      navigate("/#products");
+      setSuggestionsOpen(false);
+      return;
+    }
+
+    const exactCategory = suggestions.find(
+      (suggestion) =>
+        suggestion.type === "category" &&
+        normalizeCategoryValue(suggestion.label.split(" - ")[0]) ===
+          normalizeCategoryValue(query)
     );
+    navigate(
+      exactCategory?.to ||
+        `/?search=${encodeURIComponent(query)}#products`
+    );
+    setSuggestionsOpen(false);
+  };
+
+  const selectSuggestion = (suggestion) => {
+    navigate(suggestion.to);
+    setSearchText(
+      suggestion.type === "search" ? searchText : suggestion.label
+    );
+    setSuggestionsOpen(false);
+    setActiveSuggestionIndex(-1);
+  };
+
+  const handleSearchKeyDown = (event) => {
+    if (event.key === "Escape") {
+      setSuggestionsOpen(false);
+      setActiveSuggestionIndex(-1);
+    } else if (event.key === "ArrowDown" && suggestions.length) {
+      event.preventDefault();
+      setSuggestionsOpen(true);
+      setActiveSuggestionIndex((index) => (index + 1) % suggestions.length);
+    } else if (event.key === "ArrowUp" && suggestions.length) {
+      event.preventDefault();
+      setSuggestionsOpen(true);
+      setActiveSuggestionIndex(
+        (index) => (index <= 0 ? suggestions.length - 1 : index - 1)
+      );
+    } else if (event.key === "Enter" && activeSuggestionIndex >= 0) {
+      event.preventDefault();
+      selectSuggestion(suggestions[activeSuggestionIndex]);
+    }
   };
 
   return (
@@ -91,15 +252,34 @@ const Header = () => {
           />
           ClickMart
         </Link>
-        <form className="navbar-search" role="search" onSubmit={handleSearch}>
+        <form
+          className="navbar-search"
+          role="search"
+          onSubmit={handleSearch}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setSuggestionsOpen(false);
+            }
+          }}
+        >
           <div className="input-group">
             <input
               type="search"
               className="form-control"
               aria-label="Search products"
+              aria-autocomplete="list"
+              aria-controls="navbar-search-suggestions"
+              aria-expanded={suggestionsOpen && searchText.trim().length > 0}
+              role="combobox"
               placeholder="Search products, brands and more"
               value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
+              onFocus={() => setSuggestionsOpen(true)}
+              onKeyDown={handleSearchKeyDown}
+              onChange={(event) => {
+                setSearchText(event.target.value);
+                setActiveSuggestionIndex(-1);
+                setSuggestionsOpen(true);
+              }}
             />
             <button
               type="submit"
@@ -109,6 +289,36 @@ const Header = () => {
               <Search size={19} />
             </button>
           </div>
+          {suggestionsOpen && searchText.trim() && (
+            <div
+              id="navbar-search-suggestions"
+              className="search-suggestions"
+              role="listbox"
+              aria-label="Search suggestions"
+            >
+              {suggestions.map((suggestion, index) => (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={index === activeSuggestionIndex}
+                  className={`search-suggestion ${
+                    index === activeSuggestionIndex ? "active" : ""
+                  }`}
+                  key={`${suggestion.type}-${suggestion.to}`}
+                  onMouseEnter={() => setActiveSuggestionIndex(index)}
+                  onClick={() => selectSuggestion(suggestion)}
+                >
+                  <Search size={16} aria-hidden="true" />
+                  <span>{suggestion.label}</span>
+                  {suggestion.type !== "search" && (
+                    <small>
+                      {suggestion.type === "product" ? "Product" : "Category"}
+                    </small>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </form>
         <button
           className="navbar-toggler"

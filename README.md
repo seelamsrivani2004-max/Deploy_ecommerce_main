@@ -32,20 +32,10 @@ Install the following on your system:
 
 ## 📦 Step 1 — Clone the Project
 ```sh
-git clone https://github.com/dev-rathankumar/django_clickmart_
-cd django_clickmart_
+Build the project with DRF,React and push into git repository
 ```
 
-## Step 2 - Remove Git history
-```sh
-rm -rf .git
-```
-This wipes your commit history & remote. Now it is just files in your local computer, not a repo.
-
-## Create your own GitHub repository
-Go to GitHub → Click New Repository → Name: django-clickmart
-
-## Re-initialize Git
+## initialize Git
 ```sh
 git init
 git add .
@@ -75,6 +65,8 @@ Create ```.env``` file
 ```sh
 DEBUG=True
 SECRET_KEY=<YOUR-SECRET-KEY>
+ALLOWED_HOSTS=localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=http://localhost:5173
 
 # Database Settings
 DB_NAME=<DATABASE-NAME>
@@ -86,7 +78,8 @@ DB_PORT=5432
 # Email Configuration
 EMAIL_HOST_USER=<YOUR-EMAIL-ADDRESS>
 EMAIL_HOST_PASSWORD=<PASSWORD> # USE APP PASSWORD IF YOU ARE USING GMAIL
-
+DUMMYJSON_PRODUCTS_URL = <API>
+#a External API used for adding multiple products at a time the API has JSON 
 # DummyJSON product prices are USD and are converted to INR during sync.
 # Update this rate before a future sync if you want to use a newer exchange rate.
 USD_TO_INR_RATE=92.976116
@@ -123,6 +116,80 @@ converted during sync using `USD_TO_INR_RATE`; the default rate was
 
 Signed-in customers can optionally rate products they have ordered. Product
 ratings are shown on the storefront and product detail pages.
+
+## Run backend tests with pytest
+
+The backend uses `pytest` as the test runner and `pytest-django` to initialize
+Django settings and database access. The pytest packages are listed in
+`backend-drf/requirements.txt`, and `backend-drf/pytest.ini` tells pytest which
+Django settings module to load and which test filenames to discover.
+
+### 1. Create and activate the backend virtual environment
+
+From the repository root in PowerShell:
+
+```powershell
+cd backend-drf
+py -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+If `venv` already exists, just activate it.
+
+### 2. Install backend dependencies
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+This installs Django, pytest, and pytest-django. The repository's `.env` must
+also contain the Django and PostgreSQL settings described above.
+
+### 3. Make sure PostgreSQL is available
+
+The tests use Django's test database, which is separate from the normal
+application database. Start PostgreSQL and use a database account with
+permission to create a test database.
+
+### 4. Run all backend tests
+
+Run this command from `backend-drf`:
+
+```powershell
+python -m pytest
+```
+
+Pytest reads `pytest.ini`, discovers each app's `tests.py` file, initializes
+Django, creates the test database, runs the tests, and removes the test
+database afterwards.
+
+### 5. Run a smaller set of tests
+
+Run one app's tests:
+
+```powershell
+python -m pytest products/tests.py
+```
+
+Run one test class or method:
+
+```powershell
+python -m pytest products/tests.py::ProductRatingAPITests -v
+python -m pytest products/tests.py::ProductRatingAPITests::test_only_buyers_can_rate_and_can_update_their_rating -v
+```
+
+### 6. Add tests for future changes
+
+Add tests to the relevant Django app's `tests.py` file, or create a file named
+`test_*.py`. Use Django's `TestCase` when a test needs the database. Keep tests
+focused on expected behavior, then run the specific test first and the full
+`python -m pytest` suite before finishing the change.
+
+To see test coverage for an app, run:
+
+```powershell
+python -m pytest --cov=products --cov-report=term-missing
+```
 
 To learn about deployment, continue to next step...
 
@@ -377,25 +444,37 @@ Backend: http://<LINODE_IP>:8000/
 Frontend: http://<LINODE_IP>:5173/
 
 ## Fix Django ALLOWED_HOSTS
-In local settings.py:
-```sh
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "").split(",")
-
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
-    'http://<LINODE_IP>:5173'
-]
-```
-
-In local .env.docker:
+Set these values in `.env.docker`; Django reads them from the environment:
 ```sh
 ALLOWED_HOSTS=<LINODE_IP>,localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=http://<LINODE_IP>:5173,http://localhost:5173
 ```
 
 In linode .env.docker:
 ```sh
 ALLOWED_HOSTS=<LINODE_IP>,localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=http://<LINODE_IP>:5173,http://localhost:5173
 ```
+
+After HTTPS is working, set the production security values in the deployment
+environment. Add the actual frontend/backend origins, and enable HSTS only after
+the domain is guaranteed to remain HTTPS:
+```sh
+DEBUG=False
+ALLOWED_HOSTS=example.com,www.example.com
+CORS_ALLOWED_ORIGINS=https://example.com,https://www.example.com
+CSRF_TRUSTED_ORIGINS=https://example.com,https://www.example.com
+SECURE_SSL_REDIRECT=True
+TRUST_PROXY_SSL_HEADER=True
+SECURE_HSTS_SECONDS=31536000
+```
+
+The HTTPS Nginx locations proxying requests to Django must send
+`X-Forwarded-Proto: https`. Set `TRUST_PROXY_SSL_HEADER=True` only when Django
+is reachable through that trusted proxy and the proxy overwrites the forwarded
+header.
+Enable `SECURE_HSTS_INCLUDE_SUBDOMAINS` or `SECURE_HSTS_PRELOAD` only if every
+affected subdomain is HTTPS-only and you intend to keep that policy in place.
 
 In docker-compose.yml:
 ```sh
@@ -730,10 +809,14 @@ server {
 
     location /api/ {
         proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location /admin/ {
         proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location /static/ {

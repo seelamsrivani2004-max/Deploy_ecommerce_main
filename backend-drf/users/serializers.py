@@ -10,17 +10,24 @@ User = get_user_model()
 
 class UserRegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
+
     class Meta:
         model = User
         fields = ["id", "email", "username", "password"]
 
+    def validate_password(self, value):
+        user = User(
+            username=self.initial_data.get("username", ""),
+            email=self.initial_data.get("email", ""),
+        )
+        try:
+            validate_password(value, user)
+        except ValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return value
+
     def create(self, validated_data):
         user = User.objects.create_user(**validated_data)
-        # user = User.objects.create_user(
-        #     validated_data['username'],
-        #     validated_data['email'],
-        #     validated_data['password']
-        # )
         return user
 
 

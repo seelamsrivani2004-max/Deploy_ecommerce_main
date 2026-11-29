@@ -3,6 +3,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -67,6 +68,7 @@ class ProductImageResizeTests(TestCase):
             content_type="image/jpeg",
         )
 
+    @pytest.mark.usefixtures("temporary_media_root")
     def test_large_image_is_resized_without_changing_aspect_ratio(self):
         product = Product.objects.create(
             name="Large image product",
@@ -80,6 +82,7 @@ class ProductImageResizeTests(TestCase):
             with Image.open(uploaded_image) as image:
                 self.assertEqual(image.size, (800, 400))
 
+    @pytest.mark.usefixtures("temporary_media_root")
     def test_smaller_image_is_not_upscaled(self):
         product = Product.objects.create(
             name="Small image product",
@@ -93,6 +96,7 @@ class ProductImageResizeTests(TestCase):
             with Image.open(uploaded_image) as image:
                 self.assertEqual(image.size, (400, 200))
 
+    @pytest.mark.usefixtures("temporary_media_root")
     def test_gallery_images_are_returned_with_the_primary_image(self):
         product = Product.objects.create(
             name="Gallery product",
@@ -127,6 +131,22 @@ class ProductImageResizeTests(TestCase):
         product = form.save()
         self.assertEqual(product.sizes, ["M", "L"])
         self.assertEqual(product.colors, ["Blue", "Black"])
+
+        invalid_options_form = ProductAdminForm(
+            data={
+                "name": "Invalid options product",
+                "description": "",
+                "sizes": ["XXXL"],
+                "colors": ["Orange"],
+                "price": "10.00",
+                "stock": 1,
+                "tax_percent": "0.00",
+                "is_active": True,
+            }
+        )
+        self.assertFalse(invalid_options_form.is_valid())
+        self.assertIn("sizes", invalid_options_form.errors)
+        self.assertIn("colors", invalid_options_form.errors)
 
     def test_admin_subcategory_dropdown_tracks_category_and_audience(self):
         form = ProductAdminForm(
@@ -186,6 +206,28 @@ class ProductImageResizeTests(TestCase):
         self.assertEqual(serialized_product["category"], "fashion")
         self.assertEqual(serialized_product["audience"], "women")
         self.assertEqual(serialized_product["subcategory"], "jeans")
+
+        inactive_product = Product.objects.create(
+            name="Inactive product",
+            price="15.00",
+            stock=1,
+            is_active=False,
+        )
+        product_list = APIClient().get("/api/v1/products/")
+        self.assertEqual(product_list.status_code, 200)
+        listed_product_ids = {item["id"] for item in product_list.data}
+        self.assertIn(product.id, listed_product_ids)
+        self.assertNotIn(inactive_product.id, listed_product_ids)
+        self.assertEqual(
+            APIClient().get(f"/api/v1/products/{product.id}/").status_code,
+            200,
+        )
+        self.assertEqual(
+            APIClient().get(
+                f"/api/v1/products/{inactive_product.id}/"
+            ).status_code,
+            404,
+        )
 
     @patch("products.management.commands.sync_dummyjson_products.fetch_all_products")
     def test_dummyjson_sync_upserts_products_and_exposes_remote_images(
@@ -411,3 +453,42 @@ class ProductRatingAPITests(TestCase):
         )
 
         self.assertEqual(response.status_code, 401)
+
+
+def test_product_list_filters_by_category(api_client, sample_product, db):
+    other_product = Product.objects.create(
+        name="Home decor product",
+        category="home-decor",
+        price="35.00",
+        stock=2,
+    )
+
+    response = api_client.get(
+        "/api/v1/products/",
+        {"category": sample_product.category},
+    )
+
+    assert response.status_code == 200
+    result_ids = {product["id"] for product in response.data}
+    assert sample_product.id in result_ids
+    assert other_product.id not in result_ids
+
+
+def test_product_mutations_are_not_available_to_regular_or_admin_users(
+    authenticated_client,
+    admin_client,
+    sample_product,
+):
+    list_url = "/api/v1/products/"
+    detail_url = f"/api/v1/products/{sample_product.id}/"
+
+    assert authenticated_client.post(list_url, {}).status_code == 405
+    assert (
+        authenticated_client.patch(
+            detail_url,
+            {"name": "Changed"},
+        ).status_code
+        == 405
+    )
+    assert authenticated_client.delete(detail_url).status_code == 405
+    assert admin_client.post(list_url, {}).status_code == 405

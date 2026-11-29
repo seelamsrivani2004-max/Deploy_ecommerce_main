@@ -18,7 +18,6 @@ const Cart = () => {
     dispatch({ type: "START_LOADING" });
     try {
       const response = await api.get("/cart/");
-      console.log("cart response", response.data);
       dispatch({
         type: "SET_CART",
         payload: {

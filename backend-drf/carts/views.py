@@ -1,4 +1,4 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import get_object_or_404
 from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
@@ -19,31 +19,61 @@ def validate_product_options(product, size, color):
     return None
 
 
+def parse_integer(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        value = value.strip()
+        if value and value.lstrip("+-").isdigit():
+            return int(value)
+    return None
+
+
+def parse_positive_integer(value):
+    number = parse_integer(value)
+    return number if number is not None and number > 0 else None
+
+
 
 class CartView(APIView):
     permission_classes = [IsAuthenticated]
+
     def get(self, request):
-        # get or create the cart for logged in user
-        cart, created = Cart.objects.get_or_create(user=request.user)
+        cart, _ = Cart.objects.get_or_create(user=request.user)
         serializer = CartSerializer(cart)
         return Response(serializer.data)
-        
+
 
 class AddToCartView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request):
-        # take the input
-        product_id = request.data.get('product_id')
-        quantity = request.data.get('quantity') # 2
+        product_id = parse_positive_integer(request.data.get("product_id"))
+        quantity = parse_positive_integer(request.data.get("quantity"))
 
-        if not product_id:
-            return Response({'error': 'product_id is required'})
-        
-        # get the product
-        product = get_object_or_404(Product, id=product_id, is_active=True)
-        size = request.data.get("size") or ""
-        color = request.data.get("color") or ""
+        if product_id is None:
+            return Response(
+                {"error": "A valid product_id is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if quantity is None:
+            return Response(
+                {"error": "Quantity must be a positive whole number."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        product = get_object_or_404(
+            Product.objects.select_for_update(),
+            id=product_id,
+            is_active=True,
+        )
+        size = request.data.get("size", "")
+        color = request.data.get("color", "")
+        size = "" if size is None else size
+        color = "" if color is None else color
         if not isinstance(size, str) or not isinstance(color, str):
             return Response(
                 {"error": "Size and color selections must be strings."},
@@ -56,26 +86,35 @@ class AddToCartView(APIView):
                 {"error": option_error},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        
-        # get or create the cart
-        cart, _ = Cart.objects.get_or_create(user=request.user)
 
-        # get or create cartitem
+        cart, _ = Cart.objects.get_or_create(user=request.user)
+        item = CartItem.objects.select_for_update().filter(
+            cart=cart,
+            product=product,
+            size=size,
+            color=color,
+        ).first()
+        current_quantity = item.quantity if item else 0
+        if current_quantity + quantity > product.stock:
+            return Response(
+                {"error": "The requested quantity exceeds available stock."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         item, created = CartItem.objects.get_or_create(
             cart=cart,
             product=product,
             size=size,
             color=color,
+            defaults={"quantity": quantity},
         )
+        if not created:
+            item.quantity += quantity
+            item.save(update_fields=["quantity"])
 
-        if not created: # cart item already exist
-            # item.quantity = item.quantity + quantity
-            item.quantity += int(quantity)
-            item.save()
-        
         serializer = CartSerializer(cart)
         return Response(serializer.data, status=status.HTTP_200_OK)
-    
+
 
 class MergeGuestCartView(APIView):
     permission_classes = [IsAuthenticated]
@@ -90,6 +129,21 @@ class MergeGuestCartView(APIView):
             )
 
         validated_items = []
+        cart = Cart.objects.filter(user=request.user).first()
+        existing_quantities = {}
+        if cart:
+            for item in cart.items.values(
+                "product_id",
+                "size",
+                "color",
+                "quantity",
+            ):
+                item_key = (item["product_id"], item["size"], item["color"])
+                existing_quantities[item_key] = (
+                    existing_quantities.get(item_key, 0) + item["quantity"]
+                )
+        projected_quantities = {}
+
         for guest_item in guest_items:
             if not isinstance(guest_item, dict):
                 return Response(
@@ -99,8 +153,10 @@ class MergeGuestCartView(APIView):
 
             product_id = guest_item.get("product_id")
             quantity = guest_item.get("quantity")
-            size = guest_item.get("size") or ""
-            color = guest_item.get("color") or ""
+            size = guest_item.get("size", "")
+            color = guest_item.get("color", "")
+            size = "" if size is None else size
+            color = "" if color is None else color
 
             if (
                 not isinstance(product_id, int)
@@ -134,21 +190,29 @@ class MergeGuestCartView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            item_key = (product.id, size, color)
+            quantity_in_cart = existing_quantities.get(item_key, 0)
+            quantity_in_request = projected_quantities.get(item_key, 0)
+            if quantity_in_cart + quantity_in_request + quantity > product.stock:
+                return Response(
+                    {"error": "A cart item exceeds available stock."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            projected_quantities[item_key] = quantity_in_request + quantity
             validated_items.append((product, quantity, size, color))
 
-        cart, _ = Cart.objects.get_or_create(user=request.user)
+        if cart is None:
+            cart, _ = Cart.objects.get_or_create(user=request.user)
         for product, quantity, size, color in validated_items:
             item, created = CartItem.objects.get_or_create(
                 cart=cart,
                 product=product,
                 size=size,
                 color=color,
+                defaults={"quantity": quantity},
             )
             if not created:
                 item.quantity += quantity
-                item.save(update_fields=["quantity"])
-            elif quantity != item.quantity:
-                item.quantity = quantity
                 item.save(update_fields=["quantity"])
 
         return Response(CartSerializer(cart).data, status=status.HTTP_200_OK)
@@ -158,36 +222,41 @@ class ManageCartItemView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, item_id):
-        # validate
-        if 'change' not in request.data:
-            return Response({"error": "Provide 'change' field"})
-        
-        change = int(request.data.get('change')) # +1 or -1
+        if "change" not in request.data:
+            return Response(
+                {"error": "Provide 'change' field."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        change = parse_integer(request.data.get("change"))
+        if change is None:
+            return Response(
+                {"error": "Change must be a whole number."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         item = get_object_or_404(CartItem, pk=item_id, cart__user=request.user)
         product = item.product
 
-        # for adding, check the stock
-        if change > 0: # change = 1
+        if change > 0:
             if item.quantity + change > product.stock:
-                return Response({'error': 'Not enough stock'})
-            
-        new_qty = item.quantity + change # change can be +1 or -1
+                return Response(
+                    {"error": "The requested quantity exceeds available stock."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        new_qty = item.quantity + change
 
         if new_qty <= 0:
-            # remove item from cart
             item.delete()
-            return Response({'success': 'Item removed'})
-        
-        # save the new quantity
+            return Response({"success": "Item removed"})
+
         item.quantity = new_qty
-        item.save()
+        item.save(update_fields=["quantity"])
         serializer = CartItemSerializer(item)
         return Response(serializer.data, status=status.HTTP_200_OK)
-        
+
     def delete(self, request, item_id):
         item = get_object_or_404(CartItem, pk=item_id, cart__user=request.user)
         item.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
-            
-        
