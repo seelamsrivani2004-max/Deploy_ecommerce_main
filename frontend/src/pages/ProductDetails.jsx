@@ -114,11 +114,6 @@ const ProductDetail = () => {
           if (active) setReviews([]);
         } else {
           console.error("Error fetching product reviews:", err);
-          if (active) {
-            setReviewLoadError(
-              "Could not load customer reviews. Please try again."
-            );
-          }
         }
       } finally {
         if (active) setReviewsLoading(false);
