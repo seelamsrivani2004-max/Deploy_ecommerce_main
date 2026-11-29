@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Product
+from .models import Product, ProductRating
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -38,3 +38,22 @@ class ProductSerializer(serializers.ModelSerializer):
 
 class ProductRatingInputSerializer(serializers.Serializer):
     rating = serializers.IntegerField(min_value=1, max_value=5)
+    review = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=2000,
+    )
+
+
+class ProductReviewSerializer(serializers.ModelSerializer):
+    user_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProductRating
+        fields = ("id", "user_name", "rating", "review", "updated_at")
+
+    def get_user_name(self, product_rating):
+        return (
+            product_rating.user.get_full_name().strip()
+            or product_rating.user.username
+        )

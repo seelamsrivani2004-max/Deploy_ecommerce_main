@@ -1,5 +1,6 @@
 import { Calendar, CreditCard, Hash, MapPin, Package } from "lucide-react";
 import { useEffect, useState } from "react";
+import StarRating from "./StarRating";
 import { useAxios } from "../hooks/useAxios";
 import useAuth from "../hooks/useAuth";
 import { formatCurrency } from "../utils/currency";
@@ -8,6 +9,10 @@ const OrderDetail = ({ orderId, isOpen, onClose }) => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reviewDrafts, setReviewDrafts] = useState({});
+  const [reviewSaving, setReviewSaving] = useState({});
+  const [reviewErrors, setReviewErrors] = useState({});
+  const [reviewSaved, setReviewSaved] = useState({});
   const { api } = useAxios();
   const { auth } = useAuth();
 
@@ -19,8 +24,27 @@ const OrderDetail = ({ orderId, isOpen, onClose }) => {
         setLoading(true);
         setError("");
         setOrder(null);
+        setReviewDrafts({});
+        setReviewErrors({});
+        setReviewSaved({});
         const response = await api.get(`/orders/${orderId}/`);
         setOrder(response.data);
+        try {
+          const ratingsResponse = await api.get("/products/my-ratings/");
+          if (!Array.isArray(ratingsResponse.data)) {
+            throw new Error("Unexpected purchased ratings response.");
+          }
+          setReviewDrafts(
+            Object.fromEntries(
+              ratingsResponse.data.map(({ product_id, rating, review }) => [
+                product_id,
+                { rating: rating || 0, review: review || "" },
+              ])
+            )
+          );
+        } catch (ratingsError) {
+          console.error("Could not load your existing product reviews:", ratingsError);
+        }
       } catch (fetchError) {
         console.error("Error fetching order details:", fetchError);
         setError("Could not load this order. Please try again.");
@@ -32,6 +56,57 @@ const OrderDetail = ({ orderId, isOpen, onClose }) => {
     fetchOrder();
     return undefined;
   }, [api, auth.accessToken, isOpen, orderId]);
+
+  const updateReviewDraft = (productId, updates) => {
+    setReviewDrafts((current) => ({
+      ...current,
+      [productId]: {
+        rating: current[productId]?.rating || 0,
+        review: current[productId]?.review || "",
+        ...updates,
+      },
+    }));
+    setReviewSaved((current) => ({ ...current, [productId]: false }));
+    setReviewErrors((current) => ({ ...current, [productId]: "" }));
+  };
+
+  const submitReview = async (productId) => {
+    const draft = reviewDrafts[productId] || { rating: 0, review: "" };
+    const review = draft.review.trim();
+    if (!draft.rating || !review) {
+      setReviewErrors((current) => ({
+        ...current,
+        [productId]: "Choose a star rating and write a review.",
+      }));
+      return;
+    }
+
+    setReviewSaving((current) => ({ ...current, [productId]: true }));
+    setReviewErrors((current) => ({ ...current, [productId]: "" }));
+    try {
+      const response = await api.post(`/products/${productId}/rating/`, {
+        rating: draft.rating,
+        review,
+      });
+      setReviewDrafts((current) => ({
+        ...current,
+        [productId]: { rating: response.data.rating, review: response.data.review },
+      }));
+      setReviewSaved((current) => ({ ...current, [productId]: true }));
+    } catch (reviewError) {
+      console.error("Could not save product review:", reviewError);
+      setReviewErrors((current) => ({
+        ...current,
+        [productId]:
+          reviewError.response?.data?.detail ||
+          reviewError.response?.data?.rating?.[0] ||
+          reviewError.response?.data?.review?.[0] ||
+          "Could not save your review. Please try again.",
+      }));
+    } finally {
+      setReviewSaving((current) => ({ ...current, [productId]: false }));
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -124,6 +199,90 @@ const OrderDetail = ({ orderId, isOpen, onClose }) => {
                       </tbody>
                     </table>
                   </div>
+
+                  <section className="mb-4" aria-labelledby="order-reviews-title">
+                    <h6 id="order-reviews-title" className="fw-bold mb-3">
+                      Rate and review your purchases
+                    </h6>
+                    <div className="row g-3">
+                      {order.items
+                        ?.filter(
+                          (item, index, items) =>
+                            items.findIndex(
+                              (otherItem) =>
+                                otherItem.product === item.product
+                            ) === index
+                        )
+                        .map((item) => {
+                          const draft = reviewDrafts[item.product] || {
+                            rating: 0,
+                            review: "",
+                          };
+                          return (
+                            <div className="col-12" key={item.product}>
+                              <div className="border rounded-3 p-3">
+                                <h6 className="fw-semibold">
+                                  {item.product_name}
+                                </h6>
+                                <div className="mb-2">
+                                  <StarRating
+                                    value={draft.rating}
+                                    label={`Your rating for ${item.product_name}`}
+                                    onRate={(rating) =>
+                                      updateReviewDraft(item.product, { rating })
+                                    }
+                                    disabled={reviewSaving[item.product]}
+                                  />
+                                </div>
+                                <label
+                                  htmlFor={`order-review-${item.product}`}
+                                  className="form-label"
+                                >
+                                  Review
+                                </label>
+                                <textarea
+                                  id={`order-review-${item.product}`}
+                                  className="form-control mb-2"
+                                  rows="3"
+                                  maxLength="2000"
+                                  value={draft.review}
+                                  onChange={(event) =>
+                                    updateReviewDraft(item.product, {
+                                      review: event.target.value,
+                                    })
+                                  }
+                                  placeholder="Share what you think about this product"
+                                />
+                                {reviewErrors[item.product] && (
+                                  <div className="text-danger small mb-2" role="alert">
+                                    {reviewErrors[item.product]}
+                                  </div>
+                                )}
+                                {reviewSaved[item.product] && (
+                                  <div className="text-success small mb-2" role="status">
+                                    Your review has been saved.
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => submitReview(item.product)}
+                                  disabled={
+                                    reviewSaving[item.product] ||
+                                    !draft.rating ||
+                                    !draft.review.trim()
+                                  }
+                                >
+                                  {reviewSaving[item.product]
+                                    ? "Saving..."
+                                    : "Submit review"}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </section>
 
                   <div className="row g-4">
                     <div className="col-md-6">

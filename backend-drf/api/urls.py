@@ -20,6 +20,10 @@ urlpatterns = [
     path('products/', ProductViews.ProductListView.as_view()),
     path('products/my-ratings/', ProductViews.MyProductRatingsView.as_view()),
     path(
+        'products/<int:product_id>/reviews/',
+        ProductViews.ProductReviewsView.as_view(),
+    ),
+    path(
         'products/<int:product_id>/rating/',
         ProductViews.ProductRatingView.as_view(),
     ),

@@ -6,8 +6,6 @@ import {
   formatCategoryLabel,
   normalizeCategoryValue,
 } from "../data/categories";
-import useAuth from "../hooks/useAuth";
-import { useAxios } from "../hooks/useAxios";
 import { formatCurrency } from "../utils/currency";
 
 const Products = ({
@@ -18,14 +16,7 @@ const Products = ({
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [purchasedRatings, setPurchasedRatings] = useState({});
-  const [ratingErrors, setRatingErrors] = useState({});
-  const [savingRatings, setSavingRatings] = useState({});
-  const [ratingLoadError, setRatingLoadError] = useState("");
   const [searchParams] = useSearchParams();
-  const { auth } = useAuth();
-  const { api: authenticatedApi } = useAxios();
-  const accessToken = auth?.accessToken;
   const searchTerm = title
     ? ""
     : searchParams.get("search")?.trim().toLowerCase() || "";
@@ -53,83 +44,6 @@ const Products = ({
 
     fetchProducts();
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    setPurchasedRatings({});
-    setRatingLoadError("");
-
-    if (!accessToken) return undefined;
-
-    const fetchPurchasedRatings = async () => {
-      try {
-        const response = await authenticatedApi.get(
-          "/products/my-ratings/"
-        );
-        if (!Array.isArray(response.data)) {
-          throw new Error("Unexpected purchased ratings response.");
-        }
-
-        const ratings = Object.fromEntries(
-          response.data.map(({ product_id, rating }) => [
-            product_id,
-            rating,
-          ])
-        );
-        if (active) setPurchasedRatings(ratings);
-      } catch (ratingError) {
-        console.error("Could not load purchased product ratings:", ratingError);
-        if (active) {
-          setRatingLoadError(
-            "Could not load your rating options. Please try again."
-          );
-        }
-      }
-    };
-
-    fetchPurchasedRatings();
-    return () => {
-      active = false;
-    };
-  }, [accessToken, authenticatedApi]);
-
-  const saveRating = async (productId, rating) => {
-    setSavingRatings((current) => ({ ...current, [productId]: true }));
-    setRatingErrors((current) => ({ ...current, [productId]: "" }));
-
-    try {
-      const response = await authenticatedApi.post(
-        `/products/${productId}/rating/`,
-        { rating }
-      );
-      setPurchasedRatings((current) => ({
-        ...current,
-        [productId]: response.data.rating,
-      }));
-      setProducts((current) =>
-        current.map((product) =>
-          product.id === productId
-            ? {
-                ...product,
-                average_rating: response.data.average_rating,
-                rating_count: response.data.rating_count,
-              }
-            : product
-        )
-      );
-    } catch (ratingError) {
-      console.error("Could not save product rating:", ratingError);
-      setRatingErrors((current) => ({
-        ...current,
-        [productId]:
-          ratingError.response?.data?.detail ||
-          ratingError.response?.data?.rating?.[0] ||
-          "Could not save your rating. Please try again.",
-      }));
-    } finally {
-      setSavingRatings((current) => ({ ...current, [productId]: false }));
-    }
-  };
 
   if (loading) {
     return (
@@ -240,12 +154,6 @@ const Products = ({
           </p>
         </div>
 
-        {ratingLoadError && (
-          <div className="alert alert-danger" role="alert">
-            {ratingLoadError}
-          </div>
-        )}
-
         <div className="product-grid">
           {visibleProducts.length > 0 ? (
             visibleProducts.map((product) => (
@@ -278,48 +186,6 @@ const Products = ({
                       : "No description available"}
                   </p>
 
-                  {product.rating_count > 0 && (
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <StarRating
-                        value={Math.round(product.average_rating)}
-                        label={`Rated ${Number(product.average_rating).toFixed(
-                          1
-                        )} out of 5 stars`}
-                      />
-                      <small className="text-muted">
-                        {Number(product.average_rating).toFixed(1)} (
-                        {product.rating_count})
-                      </small>
-                    </div>
-                  )}
-
-                  {Object.prototype.hasOwnProperty.call(
-                    purchasedRatings,
-                    product.id
-                  ) && (
-                    <div className="mb-2">
-                      <small className="text-muted d-block">
-                        Your rating (optional)
-                      </small>
-                      <StarRating
-                        value={purchasedRatings[product.id] || 0}
-                        label={`Your rating for ${product.name}`}
-                        disabled={savingRatings[product.id]}
-                        onRate={(rating) => saveRating(product.id, rating)}
-                      />
-                      {savingRatings[product.id] && (
-                        <small className="text-muted ms-2">
-                          Saving rating...
-                        </small>
-                      )}
-                      {ratingErrors[product.id] && (
-                        <small className="text-danger d-block" role="alert">
-                          {ratingErrors[product.id]}
-                        </small>
-                      )}
-                    </div>
-                  )}
-
                   <div className="d-flex justify-content-between align-items-center mb-3">
                     <span className="h5 text-primary fw-bold">
                       {formatCurrency(product.price)}
@@ -329,6 +195,30 @@ const Products = ({
                         Out of stock
                       </small>
                     )}
+                  </div>
+
+                  <div className="d-flex align-items-center gap-2 mb-3">
+                    <StarRating
+                      value={
+                        product.rating_count
+                          ? Math.round(product.average_rating)
+                          : 0
+                      }
+                      label={
+                        product.rating_count
+                          ? `Rated ${Number(product.average_rating).toFixed(
+                              1
+                            )} out of 5 stars`
+                          : "No ratings yet"
+                      }
+                    />
+                    <small className="text-muted">
+                      {product.rating_count
+                        ? `${Number(product.average_rating).toFixed(1)} (${
+                            product.rating_count
+                          })`
+                        : "No ratings yet"}
+                    </small>
                   </div>
 
                   <Link

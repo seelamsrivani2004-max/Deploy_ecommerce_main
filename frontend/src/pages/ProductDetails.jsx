@@ -15,11 +15,19 @@ const ProductDetail = () => {
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedColor, setSelectedColor] = useState("");
   const [cartError, setCartError] = useState("");
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewLoadError, setReviewLoadError] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const [isEligibleToReview, setIsEligibleToReview] = useState(false);
+  const [myRating, setMyRating] = useState(0);
+  const [reviewText, setReviewText] = useState("");
+  const [savingReview, setSavingReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { id } = useParams();
   const navigate = useNavigate();
-  const { api: axiosapi } = useAxios();
+  const { api: authenticatedApi } = useAxios();
   const { state, dispatch } = useCart();
 
   const { auth } = useAuth();
@@ -85,10 +93,119 @@ const ProductDetail = () => {
     }
   }, [id]);
 
+  useEffect(() => {
+    let active = true;
+    setReviews([]);
+    setReviewsLoading(true);
+    setReviewLoadError("");
+    setIsEligibleToReview(false);
+    setMyRating(0);
+    setReviewText("");
+
+    const fetchReviews = async () => {
+      try {
+        const response = await api.get(`/products/${id}/reviews/`);
+        if (!Array.isArray(response.data)) {
+          throw new Error("Unexpected product reviews response.");
+        }
+        if (active) setReviews(response.data);
+      } catch (err) {
+        if (err.response?.status === 404) {
+          if (active) setReviews([]);
+        } else {
+          console.error("Error fetching product reviews:", err);
+          if (active) {
+            setReviewLoadError(
+              "Could not load customer reviews. Please try again."
+            );
+          }
+        }
+      } finally {
+        if (active) setReviewsLoading(false);
+      }
+    };
+
+    const fetchReviewEligibility = async () => {
+      if (!accessToken) return;
+      try {
+        const response = await authenticatedApi.get("/products/my-ratings/");
+        if (!Array.isArray(response.data)) {
+          throw new Error("Unexpected purchased ratings response.");
+        }
+        const purchasedProduct = response.data.find(
+          (item) => String(item.product_id) === String(id)
+        );
+        if (active && purchasedProduct) {
+          setIsEligibleToReview(true);
+          setMyRating(purchasedProduct.rating || 0);
+          setReviewText(purchasedProduct.review || "");
+        }
+      } catch (err) {
+        console.error("Error checking product review eligibility:", err);
+        if (active) {
+          setReviewLoadError(
+            "Could not check your review eligibility. Please try again."
+          );
+        }
+      }
+    };
+
+    fetchReviews();
+    fetchReviewEligibility();
+    return () => {
+      active = false;
+    };
+  }, [id, accessToken, authenticatedApi]);
+
+  const submitReview = async (event) => {
+    event.preventDefault();
+    const trimmedReview = reviewText.trim();
+    if (!myRating || !trimmedReview) {
+      setReviewError("Choose a star rating and write a review.");
+      return;
+    }
+
+    setSavingReview(true);
+    setReviewError("");
+    try {
+      const response = await authenticatedApi.post(
+        `/products/${product.id}/rating/`,
+        { rating: myRating, review: trimmedReview }
+      );
+      setProduct((current) => ({
+        ...current,
+        average_rating: response.data.average_rating,
+        rating_count: response.data.rating_count,
+      }));
+      setReviews((current) => [
+        {
+          id: response.data.id,
+          user_name: response.data.user_name,
+          rating: response.data.rating,
+          review: response.data.review,
+          updated_at: response.data.updated_at,
+        },
+        ...current.filter(
+          (item) => item.user_name !== response.data.user_name
+        ),
+      ]);
+    } catch (err) {
+      console.error("Could not save product review:", err);
+      setReviewError(
+        err.response?.data?.detail ||
+          err.response?.data?.rating?.[0] ||
+          err.response?.data?.review?.[0] ||
+          "Could not save your review. Please try again."
+      );
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
   const fetchCartData = useCallback(async () => {
     dispatch({ type: "START_LOADING" });
     try {
-      const response = await axiosapi.get("/cart/");
+      const response = await authenticatedApi.get("/cart/");
       const items =
         response.data.items ||
         (Array.isArray(response.data) ? response.data : []);
@@ -106,7 +223,7 @@ const ProductDetail = () => {
       console.error("Failed to load cart:", err);
       dispatch({ type: "STOP_LOADING" });
     }
-  }, [axiosapi, dispatch]);
+  }, [authenticatedApi, dispatch]);
 
   useEffect(() => {
     if (accessToken) fetchCartData();
@@ -125,7 +242,7 @@ const ProductDetail = () => {
     }
 
     try {
-      await axiosapi.patch(`/cart/items/${itemId}/`, { change });
+      await authenticatedApi.patch(`/cart/items/${itemId}/`, { change });
       fetchCartData();
     } catch (err) {
       console.error("Update failed", err);
@@ -164,7 +281,7 @@ const ProductDetail = () => {
     }
 
     try {
-      const response = await axiosapi.post("/cart/add/", {
+      const response = await authenticatedApi.post("/cart/add/", {
         product_id: product.id,
         quantity: 1,
         size: selectedSize,
@@ -469,6 +586,81 @@ const ProductDetail = () => {
               </div>
             </div>
           </div>
+
+          <section className="border-top pt-4" aria-labelledby="reviews-heading">
+            <h2 id="reviews-heading" className="h3 mb-4">
+              Customer reviews ({reviews.length})
+            </h2>
+
+            {reviewLoadError && (
+              <div className="alert alert-danger" role="alert">
+                {reviewLoadError}
+              </div>
+            )}
+
+            {isEligibleToReview ? (
+              <form className="mb-5" onSubmit={submitReview}>
+                <h3 className="h5">Write your review</h3>
+                <div className="mb-3">
+                  <StarRating
+                    value={myRating}
+                    label={`Your rating for ${product.name}`}
+                    onRate={setMyRating}
+                    disabled={savingReview}
+                  />
+                </div>
+                <label htmlFor="product-review" className="form-label">
+                  Review
+                </label>
+                <textarea
+                  id="product-review"
+                  className="form-control mb-3"
+                  rows="4"
+                  maxLength="2000"
+                  value={reviewText}
+                  onChange={(event) => setReviewText(event.target.value)}
+                  placeholder="Share what you think about this product"
+                  required
+                />
+                {reviewError && (
+                  <div className="alert alert-danger py-2" role="alert">
+                    {reviewError}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={savingReview || !myRating || !reviewText.trim()}
+                >
+                  {savingReview ? "Submitting..." : "Submit review"}
+                </button>
+              </form>
+            ) : null}
+
+            {reviewsLoading ? (
+              <p className="text-muted">Loading reviews...</p>
+            ) : reviews.length > 0 ? (
+              <div className="d-flex flex-column gap-3">
+                {reviews.map((review) => (
+                  <article
+                    key={review.id}
+                    className="border rounded p-3"
+                  >
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                      <strong>{review.user_name}</strong>
+                      <StarRating
+                        value={review.rating}
+                        label={`${review.user_name} rated this product ${review.rating} out of 5 stars`}
+                      />
+                    </div>
+                    <p className="mb-0">
+                      {review.review || "No written review."}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : null}
+          </section>
         </div>
       </div>
       {similarFilters && (

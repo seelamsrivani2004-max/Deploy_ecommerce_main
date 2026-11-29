@@ -161,7 +161,7 @@ const Orders = () => {
                     <div className="col-md-3">
                       <div className="d-flex gap-2 justify-content-md-end">
                         <button className="btn btn-primary roidunded-pill px-3 py-2 d-flex align-items-center gap-2 shadow-sm" onClick={() => handleOpenModal(order?.id)}>
-                          <Eye size={16} /> Details
+                          <Eye size={16} /> Details &amp; review
                         </button>
                        
                       </div>

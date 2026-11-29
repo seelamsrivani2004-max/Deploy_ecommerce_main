@@ -7,7 +7,11 @@ from rest_framework.views import APIView
 
 from orders.models import OrderItem
 from .models import Product, ProductRating
-from .serializers import ProductRatingInputSerializer, ProductSerializer
+from .serializers import (
+    ProductRatingInputSerializer,
+    ProductReviewSerializer,
+    ProductSerializer,
+)
 
 
 def products_with_ratings():
@@ -27,6 +31,19 @@ class ProductDetailView(generics.RetrieveAPIView):
     serializer_class = ProductSerializer
 
 
+class ProductReviewsView(generics.ListAPIView):
+    serializer_class = ProductReviewSerializer
+
+    def get_queryset(self):
+        product_id = self.kwargs["product_id"]
+        get_object_or_404(Product, pk=product_id)
+        return (
+            ProductRating.objects.filter(product_id=product_id)
+            .select_related("user")
+            .order_by("-updated_at")
+        )
+
+
 class MyProductRatingsView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -37,15 +54,24 @@ class MyProductRatingsView(APIView):
             .values_list("product_id", flat=True)
             .distinct()
         )
-        ratings = dict(
-            ProductRating.objects.filter(
+        ratings = {
+            product_id: (rating, review)
+            for product_id, rating, review in ProductRating.objects.filter(
                 user=request.user,
                 product_id__in=purchased_product_ids,
-            ).values_list("product_id", "rating")
-        )
+            ).values_list("product_id", "rating", "review")
+        }
         return Response(
             [
-                {"product_id": product_id, "rating": ratings.get(product_id)}
+                {
+                    "product_id": product_id,
+                    "rating": ratings[product_id][0]
+                    if product_id in ratings
+                    else None,
+                    "review": ratings[product_id][1]
+                    if product_id in ratings
+                    else "",
+                }
                 for product_id in purchased_product_ids
             ]
         )
@@ -67,10 +93,13 @@ class ProductRatingView(APIView):
 
         serializer = ProductRatingInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        defaults = {"rating": serializer.validated_data["rating"]}
+        if "review" in serializer.validated_data:
+            defaults["review"] = serializer.validated_data["review"]
         rating, created = ProductRating.objects.update_or_create(
             user=request.user,
             product=product,
-            defaults={"rating": serializer.validated_data["rating"]},
+            defaults=defaults,
         )
         aggregate = ProductRating.objects.filter(product=product).aggregate(
             average_rating=Avg("rating"),
@@ -79,7 +108,12 @@ class ProductRatingView(APIView):
         return Response(
             {
                 "product_id": product.id,
+                "id": rating.id,
                 "rating": rating.rating,
+                "review": rating.review,
+                "user_name": rating.user.get_full_name().strip()
+                or rating.user.username,
+                "updated_at": rating.updated_at,
                 "average_rating": aggregate["average_rating"],
                 "rating_count": aggregate["rating_count"],
             },

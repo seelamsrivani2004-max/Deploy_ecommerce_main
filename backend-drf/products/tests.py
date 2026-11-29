@@ -330,15 +330,46 @@ class ProductRatingAPITests(TestCase):
         unrated = self.client.get("/api/v1/products/my-ratings/")
         self.assertEqual(
             unrated.data,
-            [{"product_id": self.product.id, "rating": None}],
+            [
+                {
+                    "product_id": self.product.id,
+                    "rating": None,
+                    "review": "",
+                }
+            ],
         )
 
-        created = self.client.post(url, {"rating": 5}, format="json")
+        created = self.client.post(
+            url,
+            {"rating": 5, "review": "Excellent quality."},
+            format="json",
+        )
         self.assertEqual(created.status_code, 201)
         self.assertEqual(ProductRating.objects.count(), 1)
+        reviews = self.client.get(
+            f"/api/v1/products/{self.product.id}/reviews/"
+        ).data
+        self.assertEqual(len(reviews), 1)
+        self.assertEqual(
+            {
+                "user_name": reviews[0]["user_name"],
+                "rating": reviews[0]["rating"],
+                "review": reviews[0]["review"],
+            },
+            {
+                "user_name": "rating-customer",
+                "rating": 5,
+                "review": "Excellent quality.",
+            },
+        )
 
-        updated = self.client.post(url, {"rating": 3}, format="json")
+        updated = self.client.post(
+            url,
+            {"rating": 3, "review": "Still happy with it."},
+            format="json",
+        )
         self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data["review"], "Still happy with it.")
         self.assertEqual(ProductRating.objects.count(), 1)
         self.assertEqual(updated.data["average_rating"], 3.0)
         self.assertEqual(updated.data["rating_count"], 1)
@@ -352,7 +383,13 @@ class ProductRatingAPITests(TestCase):
         my_ratings = self.client.get("/api/v1/products/my-ratings/")
         self.assertEqual(
             my_ratings.data,
-            [{"product_id": self.product.id, "rating": 3}],
+            [
+                {
+                    "product_id": self.product.id,
+                    "rating": 3,
+                    "review": "Still happy with it.",
+                }
+            ],
         )
 
     def test_rating_input_must_be_between_one_and_five_stars(self):

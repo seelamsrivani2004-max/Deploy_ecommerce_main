@@ -175,7 +175,7 @@ const DashboardHome = () => {
                             className="btn btn-sm btn-light border"
                             onClick={() => setSelectedOrderId(order.id)}
                           >
-                            Details
+                            Details &amp; review
                           </button>
                         </td>
                       </tr>

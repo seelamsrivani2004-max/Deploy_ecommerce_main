@@ -85,7 +85,7 @@ const Header = () => {
       <div className="container">
         <Link className="navbar-brand d-flex align-items-center" to="/">
           <img
-            src="/download (1).jpg"
+            src="/fab.jpeg"
             alt=""
             className="navbar-brand-icon me-2"
           />

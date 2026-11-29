@@ -155,6 +155,7 @@ class ProductRating(models.Model):
         related_name="product_ratings",
     )
     rating = models.PositiveSmallIntegerField()
+    review = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
