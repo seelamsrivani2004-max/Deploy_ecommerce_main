@@ -323,6 +323,11 @@ EMAIL_HOST_USER=<YOUR-EMAIL-ADDRESS>
 EMAIL_HOST_PASSWORD=<YOUR-PASSWORD> # app password if you're using Gmail account
 ```
 
+The `DB_NAME` value must match the database configured for the Postgres service (`POSTGRES_DB` in `docker-compose.yml`). Postgres only creates this database when initializing a new data volume. If you already have the `postgres_data` volume, create the database once without deleting the volume:
+```sh
+docker compose exec db psql -U postgres -d postgres -c "CREATE DATABASE ecommerce_db;"
+```
+
 Run this command to Dockerize your project:
 ```sh
 docker compose up --build
