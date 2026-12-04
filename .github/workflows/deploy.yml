@@ -1,0 +1,88 @@
+name: Deploy to Neon, Render, Vercel and Back4App
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy backend and frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend-drf/requirements.txt
+
+      - name: Run Neon database migrations
+        working-directory: backend-drf
+        env:
+          SECRET_KEY: ${{ secrets.NEON_MIGRATION_SECRET_KEY }}
+          DEBUG: "False"
+          ALLOWED_HOSTS: ${{ secrets.ALLOWED_HOSTS }}
+          DB_NAME: ${{ secrets.NEON_DB_NAME }}
+          DB_USER: ${{ secrets.NEON_DB_USER }}
+          DB_PASSWORD: ${{ secrets.NEON_DB_PASSWORD }}
+          DB_HOST: ${{ secrets.NEON_DB_HOST }}
+          DB_PORT: ${{ secrets.NEON_DB_PORT }}
+          EMAIL_HOST_USER: ${{ secrets.EMAIL_HOST_USER }}
+          EMAIL_HOST_PASSWORD: ${{ secrets.EMAIL_HOST_PASSWORD }}
+          DUMMYJSON_PRODUCTS_URL: ${{ secrets.DUMMYJSON_PRODUCTS_URL }}
+          CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
+        run: |
+          python manage.py check
+          python manage.py migrate --noinput
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install and build frontend
+        working-directory: frontend
+        env:
+          VITE_SERVER_BASE_URL: ${{ secrets.VITE_SERVER_BASE_URL }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy frontend to Vercel
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx vercel --prod --token "$VERCEL_TOKEN" --yes
+
+      - name: Deploy backend to Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK is not configured"
+            exit 1
+          fi
+          curl --fail --retry 3 --location "$RENDER_DEPLOY_HOOK"
+
+      - name: Trigger Back4App deploy hook
+        env:
+          BACK4APP_DEPLOY_HOOK: ${{ secrets.BACK4APP_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$BACK4APP_DEPLOY_HOOK" ]; then
+            curl --fail --retry 3 --location "$BACK4APP_DEPLOY_HOOK"
+          else
+            echo "BACK4APP_DEPLOY_HOOK is not configured; skipping"
+          fi
